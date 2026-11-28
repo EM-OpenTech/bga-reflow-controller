@@ -28,7 +28,6 @@
  */
 
 #include "tasks/safety_task.hpp"
-#include "app_controller.hpp"
 #include "esp_log.h"
 #include "esp_task_wdt.h"
 
@@ -43,7 +42,7 @@ constexpr const char* TAG = "SafetyTask";
 // ============================================================================
 
 void safetyTask(void* pvParameters) {
-    auto* app = static_cast<AppController*>(pvParameters);
+    auto* ctx = static_cast<SafetyTaskContext*>(pvParameters);
     ESP_LOGI(TAG, "Safety Task started on Core %d (Priority %d, Period: 50 ms)", xPortGetCoreID(),
              static_cast<int>(uxTaskPriorityGet(nullptr)));
 
@@ -61,26 +60,26 @@ void safetyTask(void* pvParameters) {
         esp_task_wdt_reset();
 
         // When safety watchdog is explicitly bypassed for testbenches, skip checks
-        if (!app->getSettings().enableSafetyWatchdog) {
+        if (!ctx->settings.enableSafetyWatchdog) {
             vTaskDelayUntil(&lastWakeTime, frequency);
             continue;
         }
 
         // 1. Get atomic synchronized snapshot of readings & control states (Single-Writer mailbox)
-        AppController::SensorSnapshot snap;
-        app->getSensorSnapshot(snap);
+        SensorSnapshot snap;
+        ctx->sensorMailbox.get(snap);
 
         // 2. Perform safety checks using synchronized cycle data
-        bool faultDetected = app->getSafety().check(snap.top, snap.bottom, snap.topPower, snap.bottomPower,
-                                                    snap.topSetpoint, snap.bottomSetpoint);
+        bool faultDetected = ctx->safety.check(snap.top, snap.bottom, snap.topPower, snap.bottomPower, snap.topSetpoint,
+                                               snap.bottomSetpoint);
 
         // 3. Edge-triggered fault handling (latch FSM whenever fault active and FSM not in FAULT)
-        bool fsmInFault = (app->getFsm().getState() == fsm::ReflowState::FAULT);
+        bool fsmInFault = (ctx->fsm.getState() == fsm::ReflowState::FAULT);
         if (faultDetected && !fsmInFault) {
-            const char* faultReason = app->getSafety().getFaultString();
+            const char* faultReason = ctx->safety.getFaultString();
             ESP_LOGE(TAG, "Safety fault triggered: %s", faultReason);
             // Latch emergency fault in FSM
-            app->getFsm().triggerFault(snap.top.temperature, snap.bottom.temperature, faultReason);
+            ctx->fsm.triggerFault(snap.top.temperature, snap.bottom.temperature, faultReason);
         } else if (!faultDetected && lastFaultState) {
             ESP_LOGI(TAG, "Safety fault condition cleared.");
         }

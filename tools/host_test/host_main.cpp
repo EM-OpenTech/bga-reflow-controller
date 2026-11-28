@@ -41,6 +41,8 @@ extern const uint8_t mock_chart_min_js_gz_start[] asm("_binary_chart_min_js_gz_s
 extern const uint8_t mock_chart_min_js_gz_end[] asm("_binary_chart_min_js_gz_end") = {0};
 extern const uint8_t mock_de_js_gz_start[] asm("_binary_de_js_gz_start") = {0};
 extern const uint8_t mock_de_js_gz_end[] asm("_binary_de_js_gz_end") = {0};
+extern const uint8_t mock_manifest_json_gz_start[] asm("_binary_manifest_json_gz_start") = {0};
+extern const uint8_t mock_manifest_json_gz_end[] asm("_binary_manifest_json_gz_end") = {0};
 #endif
 
 // ============================================================================

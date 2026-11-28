@@ -985,7 +985,7 @@ async function startReflow() {
 let _isStopping = false;
 
 async function stopReflow() {
-    if (_isStopping || !isConnectionLive()) {
+    if (_isStopping) {
         return;
     }
     _isStopping = true;
@@ -1161,6 +1161,15 @@ async function syncStatusWithController() {
                 '[ReflowApp] Dynamic validation resolutions synced from firmware:',
                 VALIDATION_RESOLUTIONS
             );
+        }
+
+        // Dynamically synchronize domain schema versions from controller firmware
+        if (status.schemaVersions && typeof status.schemaVersions === 'object') {
+            for (const [k, v] of Object.entries(status.schemaVersions)) {
+                if (typeof v === 'number') {
+                    SCHEMA_VERSIONS[k] = v;
+                }
+            }
         }
 
         applyValidationLimitsToDOM();

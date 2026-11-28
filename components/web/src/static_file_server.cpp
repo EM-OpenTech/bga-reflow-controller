@@ -52,6 +52,9 @@ extern const uint8_t chart_min_js_gz_end[] asm("_binary_chart_min_js_gz_end");
 
 extern const uint8_t de_js_gz_start[] asm("_binary_de_js_gz_start");
 extern const uint8_t de_js_gz_end[] asm("_binary_de_js_gz_end");
+
+extern const uint8_t manifest_json_gz_start[] asm("_binary_manifest_json_gz_start");
+extern const uint8_t manifest_json_gz_end[] asm("_binary_manifest_json_gz_end");
 // NOLINTEND(cppcoreguidelines-avoid-c-arrays,modernize-avoid-c-arrays)
 
 namespace {
@@ -144,6 +147,13 @@ bool lookupStaticAsset(const std::string& uri, StaticAsset& asset) {
     if (uri == "/lang/de.js" || uri == "/de.js") {
         asset = {
             .start = de_js_gz_start, .end = de_js_gz_end, .contentType = "application/javascript", .isHtml = false};
+        return true;
+    }
+    if (uri == "/manifest.json") {
+        asset = {.start = manifest_json_gz_start,
+                 .end = manifest_json_gz_end,
+                 .contentType = "application/manifest+json",
+                 .isHtml = false};
         return true;
     }
     return false;

@@ -178,7 +178,17 @@ esp_err_t handleStop(httpd_req_t* req, const ApiContext& ctx) {
     cmd.type = isFault ? FsmCommandType::RESET_FAULT : FsmCommandType::STOP;
     const char* actionName = isFault ? "resetFault (stop)" : "stop";
 
-    if (!postOrFail(req, cmd, actionName)) {
+    if (cmd.type == FsmCommandType::STOP) {
+        bool evicted = false;
+        if (!app::fsmCmdPostUrgent(cmd, &evicted)) {
+            ESP_LOGE(TAG, "CMD queue unavailable – '%s' dropped!", actionName);
+            httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "Command queue unavailable");
+            return ESP_OK;
+        }
+        if (evicted) {
+            ESP_LOGW(TAG, "Urgent STOP: command queue was full, evicted stale command(s)!");
+        }
+    } else if (!postOrFail(req, cmd, actionName)) {
         return ESP_OK;
     }
 

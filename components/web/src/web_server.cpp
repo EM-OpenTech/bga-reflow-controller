@@ -195,7 +195,7 @@ void WebServer::registerRoutes() {
         config.uri = uri;
         config.method = method;
         config.handler = handler;
-        config.user_ctx = nullptr;
+        config.user_ctx = &ApiContext::instance();
         config.is_websocket = isWs;
         httpd_register_uri_handler(_serverHandle, &config);
     };

@@ -74,6 +74,16 @@ public:
         return s_instance;
     }
 
+    /**
+     * @brief Retrieve injected ApiContext from httpd_req_t::user_ctx, falling back to singleton.
+     */
+    [[nodiscard]] static ApiContext& fromReq(const httpd_req_t* req) {
+        if (req != nullptr && req->user_ctx != nullptr) {
+            return *static_cast<ApiContext*>(req->user_ctx);
+        }
+        return instance();
+    }
+
     storage::StorageManager* storage = nullptr;  ///< LittleFS storage manager
     config::MachineSettings* settings = nullptr; ///< Active machine settings
     fsm::ReflowFSM* fsm = nullptr;               ///< Reflow finite state machine

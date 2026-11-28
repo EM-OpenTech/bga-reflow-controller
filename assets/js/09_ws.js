@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  *
  * @file 09_ws.js
- * @brief Layer 3 Telemetry Engine: Resilient WebSocket client, 3.5s watchdog, visibility wake lifecycle.
+ * @brief Layer 3 Telemetry Engine: Resilient WebSocket client, 5s watchdog, visibility wake lifecycle.
  *
  * @copyright Copyright (C) 2026 EM-OpenTech, AGPL-3.0-or-later
  * @see https://github.com/EM-OpenTech/bga-reflow-controller

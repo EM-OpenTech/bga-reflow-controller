@@ -9,7 +9,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+---
+
+## [1.0.0-beta.6] - 2026-11-28
+
 ### Added
+
+* **PWA Web App Manifest (`assets/manifest.json`, `assets/index.html`, `components/web/CMakeLists.txt`, `components/web/src/static_file_server.cpp`, `tools/host_test/host_main.cpp`)**:
+  * **Standalone Home-Screen Support:** Added offline-first `manifest.json` with embedded inline SVG icon and Apple/Android standalone meta tags while maintaining the `< 160 KB` gzipped Flash ROM budget (`159.97 KB`).
+
+* **Dynamic Schema Version Synchronization (`components/web/src/system_routes.cpp`, `assets/js/07_fsm.js`)**:
+  * **Single Source of Truth via `GET /api/status`:** Added `schemaVersions` (`MACHINE_SETTINGS`, `REFLOW_PROFILE`, `PID_LIBRARY`) to `/api/status` and synced `SCHEMA_VERSIONS` dynamically on startup alongside `limits` and `resolutions`.
+
+* **Cross-Layer Consistency & Completeness Check (`AGENTS.md`)**:
+  * **End-to-End Verification Rule:** Codified mandatory cross-layer verification across C++ modules, REST/WebSocket serialization, frontend consumers, host mocks, build files, and documentation.
 
 * **USB-OTG Virtual Ethernet Dashboard & CDC-NCM Network Stack (`components/web`, `main`, `sdkconfig.defaults`, `dependencies.lock`)**:
   * **Plug-and-Play Browser Access over USB-C:** Added `web::UsbNetwork` singleton managing TinyUSB CDC-NCM network interfaces, allowing direct web dashboard access at `http://192.168.5.1` or `http://reflow.local` without requiring Wi-Fi.
@@ -73,6 +86,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   * **Master Mute Protection:** Integrated `setEnabled(bool)` wired to `MachineSettings::hardwareBuzzerEnabled` to guarantee complete silence when hardware buzzer is deactivated.
 
 ### Fixed
+
+* **Emergency `STOP` Priority Dispatch & Disconnect Resilience (`assets/js/07_fsm.js`, `components/web/include/web/fsm_command_queue.hpp`, `components/web/src/control_routes.cpp`, `main/test/test_main_integration.cpp`)**:
+  * **Always-Active UI `STOP`:** Removed `!isConnectionLive()` gate in `stopReflow()` so clicking `STOP` always dispatches `POST /api/control` even when WebSocket telemetry is disconnected.
+  * **Urgent Queue Eviction (`fsmCmdPostUrgent`):** Added `fsmCmdPostUrgent()` for `STOP` commands to evict stale queued commands (freeing any pending profile pointers) and emit an `ESP_LOGW` warning when the 4-slot command queue is full.
+  * **Unity & ASan Test Coverage:** Extended `test_main_fsm_command_queue_edge_cases` to verify full-queue eviction, `evicted` flag signaling, and zero memory leaks under AddressSanitizer.
+  * **WebSocket Docstring Alignment (`assets/js/09_ws.js`):** Updated header comment to match the active 5.0 s telemetry watchdog.
 
 * **2-KB Chunked HTTP Telemetry History Streaming (`components/web/src/system_routes.cpp`)**:
   * **Chunked Transfer Encoding:** Replaced monolithic JSON response buffering in `GET /api/history` with 2048-byte chunked streaming (`httpd_resp_send_chunk`). Completely prevents internal SRAM allocation spikes, heap fragmentation, and TCP socket timeouts (`119 EINPROGRESS`) when transmitting up to 10,800 history data points.
@@ -263,6 +282,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     * Integrated native JavaScriptCore (`jsc`) engine AST syntax validation into `tools/check_frontend.py` to catch any duplicate variable declarations or syntax anomalies automatically.
 
 ### Changed
+
+* **100% Decoupled `TaskContext` & Principle of Least Privilege (`main/include/sensor_mailbox.hpp`, `main/include/tasks/safety_task.hpp`, `main/include/tasks/control_task.hpp`, `main/include/app_controller.hpp`, `main/src/app_controller.cpp`, `main/src/tasks/safety_task.cpp`, `main/src/tasks/control_task.cpp`, `main/README.md`)**:
+  * **Lock-Free `SensorMailbox` Extraction:** Moved the Core 1 double-buffer sensor snapshot mailbox into a dedicated `SensorMailbox` class.
+  * **Least-Privilege Task Contexts:** Replaced monolithic `AppController*` task arguments in `safetyTask` and `controlTask` with `SafetyTaskContext` and `ControlTaskContext`.
+
+* **`RestApi` / `ApiContext` `user_ctx` Injection (`components/web/src/web_server.cpp`, `components/web/include/web/api_context.hpp`)**:
+  * Injected `&ApiContext::instance()` explicitly via `httpd_uri_t::user_ctx` in `WebServer::registerRoutes()` with `ApiContext::fromReq()` helper.
 
 * **System-Wide Temperature Bounds & Zero-Allocation Hardening (`components/web`, `assets`, `components/config`)**:
   * Unified absolute minimum temperature boundaries across backend REST validation (`control_routes.cpp`), HTML inputs (`assets/index.html`), and frontend store (`01_store.js`) to strictly match `config::Limits::MIN_TEMPERATURE = 20.0f` (20.0..300.0 °C).

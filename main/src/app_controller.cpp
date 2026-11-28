@@ -154,6 +154,22 @@ AppController::AppController()
       _topPid(_settings.topKp, _settings.topKi, _settings.topKd),
       _bottomPid(_settings.bottomKp, _settings.bottomKi, _settings.bottomKd), _safety(_outputs),
       _fsm(_settings, _outputs, _topPid, _bottomPid), _webServer(_storage, _settings, _fsm, _wifi, _context),
+      _safetyTaskContext{_settings, _safety, _fsm, _sensorMailbox},
+      _controlTaskContext{_context,
+                          _storage,
+                          _settings,
+                          _topSensor,
+                          _bottomSensor,
+                          _simulator,
+                          _topPid,
+                          _bottomPid,
+                          _topBurst,
+                          _bottomBurst,
+                          _safety,
+                          _fsm,
+                          _sensorMailbox,
+                          [](void* owner) { static_cast<AppController*>(owner)->applySettingsToSubsystems(); },
+                          this},
       _burstfireTaskContext{_topBurst, _bottomBurst, _outputs}, _webTaskContext{_context, _webServer},
       _inputTaskContext{_inputs, _safety, _context, _storage, _fsm} {}
 
@@ -387,14 +403,14 @@ void AppController::startTasks() {
 
     // Core 1: Real-Time Control & Hardware Safety
     // Priority 10: Safety Watchdog (20 Hz / 50ms)
-    xTaskCreatePinnedToCore(safetyTask, "safety_task", 4096, this, 10, &_taskHandles.safetyTask, 1);
+    xTaskCreatePinnedToCore(safetyTask, "safety_task", 4096, &_safetyTaskContext, 10, &_taskHandles.safetyTask, 1);
 
     // Priority 8: High-Frequency SSR Burst-Fire Modulation (100 Hz / 10ms)
     xTaskCreatePinnedToCore(burstfireTask, "burstfire_task", 4096, &_burstfireTaskContext, 8,
                             &_taskHandles.burstfireTask, 1);
 
     // Priority 7: Synchronous Control Loop (5 Hz / 200ms)
-    xTaskCreatePinnedToCore(controlTask, "control_task", 8192, this, 7, &_taskHandles.controlTask, 1);
+    xTaskCreatePinnedToCore(controlTask, "control_task", 8192, &_controlTaskContext, 7, &_taskHandles.controlTask, 1);
 
     // Core 0: Network, WebServer & User Inputs
     // Priority 6: Physical Button / Switch Polling (50 Hz / 20ms) -> Higher than Web!

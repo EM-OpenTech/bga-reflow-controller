@@ -28,8 +28,12 @@
 
 #pragma once
 
+#include "config/machine_config.hpp"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "fsm/reflow_fsm.hpp"
+#include "safety/safety_watchdog.hpp"
+#include "sensor_mailbox.hpp"
 
 // ============================================================================
 // Safety Watchdog Task (Core 1 / 20 Hz)
@@ -37,14 +41,23 @@
 
 namespace app {
 
-class AppController;
+/**
+ * @struct SafetyTaskContext
+ * @brief Decoupled dependency bundle for safety_task (Principle of Least Privilege).
+ */
+struct SafetyTaskContext {
+    const config::MachineSettings& settings;
+    safety::SafetyWatchdog& safety;
+    fsm::ReflowFSM& fsm;
+    const SensorMailbox& sensorMailbox;
+};
 
 /**
  * @brief Safety Watchdog Task running on Core 1 at Priority 10 (Highest).
  * Cycle: 20 Hz (50 ms) using vTaskDelayUntil.
  * Evaluates overtemp, IC hardware faults, sensor wire breaks, stuck SSRs, and no-rise failure.
  *
- * @param pvParameters Pointer to parent AppController instance.
+ * @param pvParameters Pointer to SafetyTaskContext instance.
  */
 void safetyTask(void* pvParameters);
 

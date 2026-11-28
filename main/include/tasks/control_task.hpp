@@ -29,8 +29,18 @@
 
 #pragma once
 
+#include "config/machine_config.hpp"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "fsm/reflow_fsm.hpp"
+#include "output/burst_fire.hpp"
+#include "pid/pid_controller.hpp"
+#include "safety/safety_watchdog.hpp"
+#include "sensor/max31856.hpp"
+#include "sensor_mailbox.hpp"
+#include "simulation/thermal_simulator.hpp"
+#include "storage/storage_manager.hpp"
+#include "system_context.hpp"
 
 // ============================================================================
 // Control Task (Core 1 / 5 Hz / 200 ms)
@@ -38,14 +48,34 @@
 
 namespace app {
 
-class AppController;
+/**
+ * @struct ControlTaskContext
+ * @brief Decoupled dependency bundle for control_task (Principle of Least Privilege).
+ */
+struct ControlTaskContext {
+    SystemContext& context;
+    storage::StorageManager& storage;
+    const config::MachineSettings& settings;
+    sensor::MAX31856& topSensor;
+    sensor::MAX31856& bottomSensor;
+    sim::ThermalSimulator& simulator;
+    pid::PIDController& topPid;
+    pid::PIDController& bottomPid;
+    output::BurstFire& topBurst;
+    output::BurstFire& bottomBurst;
+    safety::SafetyWatchdog& safety;
+    fsm::ReflowFSM& fsm;
+    SensorMailbox& sensorMailbox;
+    void (*applySettingsFn)(void* owner) = nullptr;
+    void* settingsOwner = nullptr;
+};
 
 /**
  * @brief Synchronous Control Loop Task running on Core 1 at Priority 7.
  * Cycle: 5 Hz (200 ms) using vTaskDelayUntil (config::Timing::CONTROL_LOOP_PERIOD_MS).
  * Pipeline: SPI Sensor Read -> FSM Update -> QuickPID Compute -> BurstFire SSR Modulate -> Context Update.
  *
- * @param pvParameters Pointer to parent AppController instance.
+ * @param pvParameters Pointer to ControlTaskContext instance.
  */
 void controlTask(void* pvParameters);
 

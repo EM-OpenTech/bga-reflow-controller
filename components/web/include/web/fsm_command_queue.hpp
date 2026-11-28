@@ -102,6 +102,35 @@ extern QueueHandle_t g_fsmCmdQueue;
 }
 
 /**
+ * @brief High-priority dispatch for emergency STOP: evicts stale commands if queue is full.
+ * @param cmd Urgent command to enqueue.
+ * @param evicted Optional output flag set to true if stale commands were evicted.
+ */
+[[nodiscard]] inline bool fsmCmdPostUrgent(const FsmCommand& cmd, bool* evicted = nullptr) {
+    if (evicted != nullptr) {
+        *evicted = false;
+    }
+    if (g_fsmCmdQueue == nullptr) {
+        return false;
+    }
+    if (xQueueSend(g_fsmCmdQueue, &cmd, 0) == pdTRUE) {
+        return true;
+    }
+    FsmCommand dropped{};
+    while (xQueueReceive(g_fsmCmdQueue, &dropped, 0) == pdTRUE) {
+        if (evicted != nullptr) {
+            *evicted = true;
+        }
+        if (dropped.profile != nullptr) {
+            // NOLINTNEXTLINE(cppcoreguidelines-owning-memory)
+            delete dropped.profile;
+            dropped.profile = nullptr;
+        }
+    }
+    return xQueueSend(g_fsmCmdQueue, &cmd, 0) == pdTRUE;
+}
+
+/**
  * @brief Post a command from an ISR context (if ever needed).
  */
 [[nodiscard]] inline bool fsmCmdPostFromISR(const FsmCommand& cmd) {

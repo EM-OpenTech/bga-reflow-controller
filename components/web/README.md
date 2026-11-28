@@ -233,8 +233,9 @@ Pre-compressed with GZIP via `tools/pack_web.py` and embedded into the applicati
 * `app.js.gz` $\rightarrow$ `_binary_app_js_gz_start` (`application/javascript`)
 * `chart.min.js.gz` $\rightarrow$ `_binary_chart_min_js_gz_start` (`application/javascript`)
 * `de.js.gz` $\rightarrow$ `_binary_de_js_gz_start` (`application/javascript`)
+* `manifest.json.gz` $\rightarrow$ `_binary_manifest_json_gz_start` (`application/manifest+json`)
 
-* **Flash ROM Budget:** Total compressed payload is strictly guarded under **160 KB** (currently **149.69 KB**, saving 75.3% flash space).
+* **Flash ROM Budget:** Total compressed payload is strictly guarded under **160 KB** (currently **159.98 KB**, saving 76.3% flash space).
 * **Automated CI Quality Guard:** `tools/check_frontend.py` enforces zero `var`, strict equality (`===`/`!==`), offline/zero-CDN compliance, touch-action standards, zero inline styles, and 100% I18n coverage.
 * **Atomic Replacement:** `tools/pack_web.py` writes `.tmp` files and swaps them atomically into `components/web/build_assets/` via OS rename, eliminating race conditions with parallel Ninja/CMake builds.
 
@@ -356,6 +357,7 @@ idf_component_register(
         "build_assets/app.js.gz"
         "build_assets/chart.min.js.gz"
         "build_assets/de.js.gz"
+        "build_assets/manifest.json.gz"
 )
 ```
 

@@ -188,7 +188,8 @@ To enforce modular encapsulation and prevent unnecessary coupling with monolithi
 * **`BurstfireTaskContext`** (`burstfire_task`): Injects solely `topBurst`, `bottomBurst`, and `outputs` for high-frequency (100 Hz) SSR PWM switching.
 * **`InputTaskContext`** (`input_task`): Injects debounced `inputs`, `safety` supervisor, `storage`, `context`, and `fsm` for button/switch events and profile triggering.
 * **`WebTaskContext`** (`web_task`): Injects only `SystemContext` and `webServer` for periodic WebSocket telemetry streaming.
-* **`AppController*`** (`control_task` & `safety_task`): Retained exclusively for the central control loop and real-time safety supervisor requiring holistic system coordination and atomic mailbox updates.
+* **`SafetyTaskContext`** (`safety_task`): Injects solely `settings`, `safety`, `fsm`, and const `SensorMailbox` for lock-free 20 Hz hazard monitoring.
+* **`ControlTaskContext`** (`control_task`): Injects `context`, `storage`, `settings`, sensors, `simulator`, PIDs, `BurstFire`, `safety`, `fsm`, `SensorMailbox`, and subsystem-apply callback (zero access to `wifi`, `webServer`, `inputs`, or `outputs`).
 
 ---
 

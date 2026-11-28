@@ -28,9 +28,9 @@
  */
 
 #include "tasks/control_task.hpp"
-#include "app_controller.hpp"
 #include "esp_log.h"
 #include "esp_task_wdt.h"
+#include "esp_timer.h"
 #include "web/fsm_command_queue.hpp"
 #include <memory>
 
@@ -40,18 +40,24 @@ namespace {
 
 constexpr const char* TAG = "ControlTask";
 
+void applySubsystemsSettings(ControlTaskContext* ctx) {
+    if (ctx->applySettingsFn != nullptr) {
+        ctx->applySettingsFn(ctx->settingsOwner);
+    }
+}
+
 // ============================================================================
 // Internal Helper: Sensor & Simulation Acquisition
 // ============================================================================
-void readSensorsOrSim(AppController* app, uint32_t dtMs, float& topTemp, float& botTemp,
+void readSensorsOrSim(ControlTaskContext* ctx, uint32_t dtMs, float& topTemp, float& botTemp,
                       sensor::SensorReading& topReading, sensor::SensorReading& botReading) {
-    if (app->getSettings().simulationMode) {
-        float lastTopPower = app->getTopPid().getOutput();
-        float lastBotPower = app->getBottomPid().getOutput();
-        bool fanRunning = app->getFsm().getFanEffective();
-        app->getSimulator().update(lastTopPower, lastBotPower, fanRunning, dtMs);
-        topTemp = app->getSimulator().getTopTemperature();
-        botTemp = app->getSimulator().getBottomTemperature();
+    if (ctx->settings.simulationMode) {
+        float lastTopPower = ctx->topPid.getOutput();
+        float lastBotPower = ctx->bottomPid.getOutput();
+        bool fanRunning = ctx->fsm.getFanEffective();
+        ctx->simulator.update(lastTopPower, lastBotPower, fanRunning, dtMs);
+        topTemp = ctx->simulator.getTopTemperature();
+        botTemp = ctx->simulator.getBottomTemperature();
 
         topReading.temperature = topTemp;
         topReading.rawTemperature = topTemp;
@@ -65,8 +71,8 @@ void readSensorsOrSim(AppController* app, uint32_t dtMs, float& topTemp, float& 
         botReading.isValid = true;
         botReading.timestampMs = topReading.timestampMs;
     } else {
-        topReading = app->getTopSensor().read();
-        botReading = app->getBottomSensor().read();
+        topReading = ctx->topSensor.read();
+        botReading = ctx->bottomSensor.read();
         topTemp = topReading.isValid ? topReading.temperature : config::Limits::FAILSAFE_DISCONNECTED_TEMP;
         botTemp = botReading.isValid ? botReading.temperature : config::Limits::FAILSAFE_DISCONNECTED_TEMP;
     }
@@ -90,7 +96,7 @@ constexpr bool isReloadAllowed(fsm::ReflowState state) {
     return state == fsm::ReflowState::IDLE || state == fsm::ReflowState::DONE || state == fsm::ReflowState::FAULT;
 }
 
-void executeCommandPreheat(AppController* app, FsmCommand& cmd) {
+void executeCommandPreheat(ControlTaskContext* ctx, FsmCommand& cmd) {
     std::unique_ptr<config::ReflowProfile> profile(cmd.profile);
     cmd.profile = nullptr;
 
@@ -99,60 +105,60 @@ void executeCommandPreheat(AppController* app, FsmCommand& cmd) {
         return;
     }
 
-    if (app->getSafety().hasFault()) {
-        ESP_LOGE(TAG, "CMD: PREHEAT rejected – active safety fault: %s", app->getSafety().getFaultString());
+    if (ctx->safety.hasFault()) {
+        ESP_LOGE(TAG, "CMD: PREHEAT rejected – active safety fault: %s", ctx->safety.getFaultString());
         return;
     }
 
-    if (!app->getSettings().simulationMode) {
+    if (!ctx->settings.simulationMode) {
         sensor::SensorReading topReading;
         sensor::SensorReading botReading;
-        app->getSensorSnapshot(topReading, botReading);
+        ctx->sensorMailbox.getReadings(topReading, botReading);
         if (!botReading.isValid) {
             ESP_LOGE(TAG, "CMD: PREHEAT rejected – bottom thermocouple is disconnected or invalid!");
             return;
         }
     }
 
-    auto st = app->getFsm().getState();
+    auto st = ctx->fsm.getState();
     if (!isPreheatAllowed(st)) {
-        ESP_LOGW(TAG, "CMD: PREHEAT ignored – not permitted in state: %s", app->getFsm().getStateString());
+        ESP_LOGW(TAG, "CMD: PREHEAT ignored – not permitted in state: %s", ctx->fsm.getStateString());
         return;
     }
 
-    app->applySettingsToSubsystems();
-    clearTelemetryHistory(app->getContext());
-    app->getFsm().startPreheat(*profile);
+    applySubsystemsSettings(ctx);
+    clearTelemetryHistory(ctx->context);
+    ctx->fsm.startPreheat(*profile);
     ESP_LOGI(TAG, "CMD: PREHEAT executed");
 }
 
-void executeCommandReflow(AppController* app) {
-    if (app->getSafety().hasFault()) {
-        ESP_LOGE(TAG, "CMD: REFLOW rejected – active safety fault: %s", app->getSafety().getFaultString());
+void executeCommandReflow(ControlTaskContext* ctx) {
+    if (ctx->safety.hasFault()) {
+        ESP_LOGE(TAG, "CMD: REFLOW rejected – active safety fault: %s", ctx->safety.getFaultString());
         return;
     }
-    if (!app->getSettings().simulationMode) {
+    if (!ctx->settings.simulationMode) {
         sensor::SensorReading topReading;
         sensor::SensorReading botReading;
-        app->getSensorSnapshot(topReading, botReading);
+        ctx->sensorMailbox.getReadings(topReading, botReading);
         if (!topReading.isValid || !botReading.isValid) {
             ESP_LOGE(TAG, "CMD: REFLOW rejected – thermocouple sensors are disconnected or invalid!");
             return;
         }
     }
-    app->getFsm().startReflow();
+    ctx->fsm.startReflow();
     ESP_LOGI(TAG, "CMD: REFLOW");
 }
 
-void executeCommandAutotune(AppController* app, const FsmCommand& cmd) {
-    if (app->getSafety().hasFault()) {
-        ESP_LOGE(TAG, "CMD: AUTOTUNE rejected – active safety fault: %s", app->getSafety().getFaultString());
+void executeCommandAutotune(ControlTaskContext* ctx, const FsmCommand& cmd) {
+    if (ctx->safety.hasFault()) {
+        ESP_LOGE(TAG, "CMD: AUTOTUNE rejected – active safety fault: %s", ctx->safety.getFaultString());
         return;
     }
-    if (!app->getSettings().simulationMode) {
+    if (!ctx->settings.simulationMode) {
         sensor::SensorReading topReading;
         sensor::SensorReading botReading;
-        app->getSensorSnapshot(topReading, botReading);
+        ctx->sensorMailbox.getReadings(topReading, botReading);
         const bool sensorOk = cmd.tuneIsTop ? topReading.isValid : botReading.isValid;
         if (!sensorOk) {
             ESP_LOGE(TAG, "CMD: AUTOTUNE rejected – %s thermocouple is disconnected or invalid!",
@@ -160,66 +166,66 @@ void executeCommandAutotune(AppController* app, const FsmCommand& cmd) {
             return;
         }
     }
-    app->applySettingsToSubsystems();
-    clearTelemetryHistory(app->getContext());
-    app->getFsm().startAutotune(cmd.tuneIsTop, cmd.tuneTargetTemp, cmd.tuneMethod);
+    applySubsystemsSettings(ctx);
+    clearTelemetryHistory(ctx->context);
+    ctx->fsm.startAutotune(cmd.tuneIsTop, cmd.tuneTargetTemp, cmd.tuneMethod);
     ESP_LOGI(TAG, "CMD: AUTOTUNE_START (channel=%s, temp=%.1f°C, method=%s [%u])", cmd.tuneIsTop ? "TOP" : "BOTTOM",
              static_cast<double>(cmd.tuneTargetTemp), pid::getTuningMethodName(cmd.tuneMethod),
              static_cast<unsigned>(cmd.tuneMethod));
 }
 
-void executeCommandReloadSettings(AppController* app, const FsmCommand& cmd) {
-    const auto st = app->getFsm().getState();
+void executeCommandReloadSettings(ControlTaskContext* ctx, const FsmCommand& cmd) {
+    const auto st = ctx->fsm.getState();
     if (isReloadAllowed(st)) {
-        app->applySettingsToSubsystems();
+        applySubsystemsSettings(ctx);
         if (cmd.profile != nullptr && (st == fsm::ReflowState::IDLE || st == fsm::ReflowState::DONE)) {
-            app->getFsm().setActiveProfile(*cmd.profile);
+            ctx->fsm.setActiveProfile(*cmd.profile);
             ESP_LOGI(TAG, "New default profile '%s' set into FSM.", cmd.profile->file.c_str());
         }
-        ESP_LOGI(TAG, "CMD: RELOAD_SETTINGS applied to RAM & subsystems in %s.", app->getFsm().getStateString());
+        ESP_LOGI(TAG, "CMD: RELOAD_SETTINGS applied to RAM & subsystems in %s.", ctx->fsm.getStateString());
     } else {
-        ESP_LOGI(TAG, "CMD: RELOAD_SETTINGS deferred – active process in state: %s", app->getFsm().getStateString());
+        ESP_LOGI(TAG, "CMD: RELOAD_SETTINGS deferred – active process in state: %s", ctx->fsm.getStateString());
     }
 }
 
-void handleFsmCommand(AppController* app, FsmCommand& cmd) {
+void handleFsmCommand(ControlTaskContext* ctx, FsmCommand& cmd) {
     switch (cmd.type) {
     case FsmCommandType::PREHEAT:
-        executeCommandPreheat(app, cmd);
+        executeCommandPreheat(ctx, cmd);
         break;
     case FsmCommandType::REFLOW:
-        executeCommandReflow(app);
+        executeCommandReflow(ctx);
         break;
     case FsmCommandType::STOP:
-        app->getFsm().stop();
+        ctx->fsm.stop();
         ESP_LOGI(TAG, "CMD: STOP");
         break;
     case FsmCommandType::SKIP_STEP:
-        app->getFsm().skipStep();
+        ctx->fsm.skipStep();
         ESP_LOGI(TAG, "CMD: SKIP_STEP");
         break;
     case FsmCommandType::RESET_FAULT:
-        app->getSafety().reset();
-        app->getFsm().resetFault();
+        ctx->safety.reset();
+        ctx->fsm.resetFault();
         ESP_LOGI(TAG, "CMD: RESET_FAULT (Safety watchdog released and FSM state cleared to IDLE)");
         break;
     case FsmCommandType::AUTOTUNE_START:
-        executeCommandAutotune(app, cmd);
+        executeCommandAutotune(ctx, cmd);
         break;
     case FsmCommandType::AUTOTUNE_STOP:
-        app->getFsm().stopAutotune();
+        ctx->fsm.stopAutotune();
         ESP_LOGI(TAG, "CMD: AUTOTUNE_STOP");
         break;
     case FsmCommandType::ENTER_BACKUP:
-        app->getFsm().enterBackupState();
+        ctx->fsm.enterBackupState();
         ESP_LOGI(TAG, "CMD: ENTER_BACKUP");
         break;
     case FsmCommandType::EXIT_BACKUP:
-        app->getFsm().exitBackupState();
+        ctx->fsm.exitBackupState();
         ESP_LOGI(TAG, "CMD: EXIT_BACKUP");
         break;
     case FsmCommandType::RELOAD_SETTINGS:
-        executeCommandReloadSettings(app, cmd);
+        executeCommandReloadSettings(ctx, cmd);
         break;
     }
 
@@ -231,10 +237,10 @@ void handleFsmCommand(AppController* app, FsmCommand& cmd) {
     }
 }
 
-void drainCommandQueue(AppController* app) {
+void drainCommandQueue(ControlTaskContext* ctx) {
     FsmCommand cmd;
     while (xQueueReceive(g_fsmCmdQueue, &cmd, 0) == pdTRUE) {
-        handleFsmCommand(app, cmd);
+        handleFsmCommand(ctx, cmd);
     }
 }
 
@@ -277,77 +283,77 @@ void recordHistory(SystemContext& context, const SystemContextData& ctx, fsm::Re
 // ============================================================================
 // Internal Helper: SystemContext & History Synchronization
 // ============================================================================
-void syncSystemContext(AppController* app, float topTemp, float botTemp, const sensor::SensorReading& topReading,
-                       const sensor::SensorReading& botReading, float topPower, float botPower, bool topSsrOn,
-                       bool botSsrOn) {
-    if (!app->getContext().lock(10)) {
+void syncSystemContext(ControlTaskContext* taskCtx, float topTemp, float botTemp,
+                       const sensor::SensorReading& topReading, const sensor::SensorReading& botReading, float topPower,
+                       float botPower, bool topSsrOn, bool botSsrOn) {
+    if (!taskCtx->context.lock(10)) {
         return;
     }
 
-    auto& ctx = app->getContext().getData();
+    auto& ctx = taskCtx->context.getData();
     ctx.topTemp = topReading.isValid ? topTemp : 0.0f;
     ctx.bottomTemp = botReading.isValid ? botTemp : 0.0f;
     ctx.topSensorOk = topReading.isValid;
     ctx.bottomSensorOk = botReading.isValid;
-    ctx.state = app->getFsm().getState();
-    ctx.stateStr = app->getFsm().getStateString();
-    ctx.activeProfileFile = app->getFsm().getActiveProfileFile();
-    ctx.preheatDone = app->getFsm().isPreheatDone();
-    ctx.elapsedSec = app->getFsm().getElapsedSec();
-    ctx.talSec = app->getFsm().getTalSec();
-    ctx.topSetpoint = app->getFsm().getTopSetpoint();
-    ctx.bottomSetpoint = app->getFsm().getBottomSetpoint();
+    ctx.state = taskCtx->fsm.getState();
+    ctx.stateStr = taskCtx->fsm.getStateString();
+    ctx.activeProfileFile = taskCtx->fsm.getActiveProfileFile();
+    ctx.preheatDone = taskCtx->fsm.isPreheatDone();
+    ctx.elapsedSec = taskCtx->fsm.getElapsedSec();
+    ctx.talSec = taskCtx->fsm.getTalSec();
+    ctx.topSetpoint = taskCtx->fsm.getTopSetpoint();
+    ctx.bottomSetpoint = taskCtx->fsm.getBottomSetpoint();
     ctx.topPower = topPower;
     ctx.bottomPower = botPower;
-    ctx.fanActive = app->getFsm().getFanEffective();
-    ctx.lampActive = app->getFsm().getLampEffective();
+    ctx.fanActive = taskCtx->fsm.getFanEffective();
+    ctx.lampActive = taskCtx->fsm.getLampEffective();
     ctx.ssrTopActive = topSsrOn;
     ctx.ssrBottomActive = botSsrOn;
-    ctx.topStep = app->getFsm().getTopStepIndex();
-    ctx.bottomStep = app->getFsm().getBotStepIndex();
-    ctx.topSettling = app->getFsm().isTopSettling();
-    ctx.bottomSettling = app->getFsm().isBottomSettling();
-    ctx.topHolding = app->getFsm().isTopHolding();
-    ctx.bottomHolding = app->getFsm().isBottomHolding();
-    ctx.topSettleRemain = app->getFsm().getTopSettleRemainSec();
-    ctx.bottomSettleRemain = app->getFsm().getBotSettleRemainSec();
-    ctx.topHoldRemain = app->getFsm().getTopHoldRemainSec();
-    ctx.bottomHoldRemain = app->getFsm().getBotHoldRemainSec();
+    ctx.topStep = taskCtx->fsm.getTopStepIndex();
+    ctx.bottomStep = taskCtx->fsm.getBotStepIndex();
+    ctx.topSettling = taskCtx->fsm.isTopSettling();
+    ctx.bottomSettling = taskCtx->fsm.isBottomSettling();
+    ctx.topHolding = taskCtx->fsm.isTopHolding();
+    ctx.bottomHolding = taskCtx->fsm.isBottomHolding();
+    ctx.topSettleRemain = taskCtx->fsm.getTopSettleRemainSec();
+    ctx.bottomSettleRemain = taskCtx->fsm.getBotSettleRemainSec();
+    ctx.topHoldRemain = taskCtx->fsm.getTopHoldRemainSec();
+    ctx.bottomHoldRemain = taskCtx->fsm.getBotHoldRemainSec();
 
     // Active PID Gains
-    ctx.topPidKp = app->getTopPid().getKp();
-    ctx.topPidKi = app->getTopPid().getKi();
-    ctx.topPidKd = app->getTopPid().getKd();
-    ctx.bottomPidKp = app->getBottomPid().getKp();
-    ctx.bottomPidKi = app->getBottomPid().getKi();
-    ctx.bottomPidKd = app->getBottomPid().getKd();
+    ctx.topPidKp = taskCtx->topPid.getKp();
+    ctx.topPidKi = taskCtx->topPid.getKi();
+    ctx.topPidKd = taskCtx->topPid.getKd();
+    ctx.bottomPidKp = taskCtx->bottomPid.getKp();
+    ctx.bottomPidKi = taskCtx->bottomPid.getKi();
+    ctx.bottomPidKd = taskCtx->bottomPid.getKd();
 
     // Autotune Telemetry
-    ctx.autotuneActive = (app->getFsm().getState() == fsm::ReflowState::AUTOTUNE);
-    ctx.autotuneFinished = app->getFsm().getAutotuner().isFinished();
-    ctx.autotuneIsTop = app->getFsm().getAutotuner().isTop();
-    ctx.autotuneMethod = static_cast<uint8_t>(app->getFsm().getAutotuner().getTuningMethod());
-    ctx.autotuneProgress = app->getFsm().getAutotuner().getProgressPercent();
-    ctx.autotuneTargetTemp = app->getFsm().getAutotuner().getTargetTemp();
+    ctx.autotuneActive = (taskCtx->fsm.getState() == fsm::ReflowState::AUTOTUNE);
+    ctx.autotuneFinished = taskCtx->fsm.getAutotuner().isFinished();
+    ctx.autotuneIsTop = taskCtx->fsm.getAutotuner().isTop();
+    ctx.autotuneMethod = static_cast<uint8_t>(taskCtx->fsm.getAutotuner().getTuningMethod());
+    ctx.autotuneProgress = taskCtx->fsm.getAutotuner().getProgressPercent();
+    ctx.autotuneTargetTemp = taskCtx->fsm.getAutotuner().getTargetTemp();
     ctx.autotuneKp = 0.0f;
     ctx.autotuneKi = 0.0f;
     ctx.autotuneKd = 0.0f;
     if (ctx.autotuneFinished) {
-        app->getFsm().getAutotuner().getResults(ctx.autotuneKp, ctx.autotuneKi, ctx.autotuneKd);
+        taskCtx->fsm.getAutotuner().getResults(ctx.autotuneKp, ctx.autotuneKi, ctx.autotuneKd);
     }
 
     // Copy Step Markers
     ctx.stepMarkers.clear();
-    const auto* markers = app->getFsm().getStepMarkers();
-    size_t count = app->getFsm().getMarkerCount();
+    const auto* markers = taskCtx->fsm.getStepMarkers();
+    size_t count = taskCtx->fsm.getMarkerCount();
     for (size_t i = 0; i < count; ++i) {
         ctx.stepMarkers.push_back(markers[i]);
     }
 
     // Record History Buffer for active process (every 1 second)
-    recordHistory(app->getContext(), ctx, app->getFsm().getState());
+    recordHistory(taskCtx->context, ctx, taskCtx->fsm.getState());
 
-    app->getContext().unlock();
+    taskCtx->context.unlock();
 }
 
 } // anonymous namespace
@@ -358,7 +364,7 @@ void syncSystemContext(AppController* app, float topTemp, float botTemp, const s
 // ============================================================================
 
 void controlTask(void* pvParameters) {
-    auto* app = static_cast<AppController*>(pvParameters);
+    auto* ctx = static_cast<ControlTaskContext*>(pvParameters);
     ESP_LOGI(TAG, "Control Task started on Core %d (Priority %d, Period: %lu ms)", xPortGetCoreID(),
              static_cast<int>(uxTaskPriorityGet(nullptr)),
              static_cast<unsigned long>(config::Timing::CONTROL_LOOP_PERIOD_MS));
@@ -379,32 +385,32 @@ void controlTask(void* pvParameters) {
         float botTemp = 25.0f;
         sensor::SensorReading topReading;
         sensor::SensorReading botReading;
-        readSensorsOrSim(app, DT_MS, topTemp, botTemp, topReading, botReading);
+        readSensorsOrSim(ctx, DT_MS, topTemp, botTemp, topReading, botReading);
 
         // 2. Drain FSM Command Queue (thread-safe Core 0 -> Core 1)
-        drainCommandQueue(app);
+        drainCommandQueue(ctx);
 
         // 3. Tick State Machine (Governed by DT_MS)
-        app->getFsm().update(topTemp, botTemp, DT_MS);
+        ctx->fsm.update(topTemp, botTemp, DT_MS);
 
-        fsm::ReflowState currentFsmState = app->getFsm().getState();
+        fsm::ReflowState currentFsmState = ctx->fsm.getState();
         if (prevFsmState == fsm::ReflowState::AUTOTUNE && currentFsmState != fsm::ReflowState::AUTOTUNE) {
-            if (app->getFsm().getAutotuner().isFinished()) {
-                app->getStorage().savePidLibrary(app->getFsm().getPidLibrary());
+            if (ctx->fsm.getAutotuner().isFinished()) {
+                ctx->storage.savePidLibrary(ctx->fsm.getPidLibrary());
                 ESP_LOGI(TAG, "AUTOTUNE completed – auto-saved new PID gains to LittleFS.");
             }
         }
         if (prevFsmState != fsm::ReflowState::IDLE && currentFsmState == fsm::ReflowState::IDLE) {
-            app->applySettingsToSubsystems();
+            applySubsystemsSettings(ctx);
         }
         prevFsmState = currentFsmState;
 
         // 4. Compute PID Outputs & Update Actuators
-        app->getTopPid().compute();
-        app->getBottomPid().compute();
+        ctx->topPid.compute();
+        ctx->bottomPid.compute();
 
-        float topPower = app->getTopPid().getOutput();
-        float botPower = app->getBottomPid().getOutput();
+        float topPower = ctx->topPid.getOutput();
+        float botPower = ctx->bottomPid.getOutput();
 
         // Fail-Safe Hardware Interlock (Defense-in-Depth):
         // If a thermocouple is disconnected or invalid (!isValid), the heater power
@@ -412,25 +418,25 @@ void controlTask(void* pvParameters) {
         // even if the Safety Watchdog is disabled for testbench experiments.
         if (!topReading.isValid) {
             topPower = 0.0f;
-            app->getTopPid().reset();
+            ctx->topPid.reset();
         }
         if (!botReading.isValid) {
             botPower = 0.0f;
-            app->getBottomPid().reset();
+            ctx->bottomPid.reset();
         }
 
-        app->getTopBurst().setPower(topPower);
-        app->getBottomBurst().setPower(botPower);
+        ctx->topBurst.setPower(topPower);
+        ctx->bottomBurst.setPower(botPower);
 
-        bool topSsrOn = app->getTopBurst().getState();
-        bool botSsrOn = app->getBottomBurst().getState();
+        bool topSsrOn = ctx->topBurst.getState();
+        bool botSsrOn = ctx->bottomBurst.getState();
 
         // Publish synchronized atomic snapshot for safety_task (Single-Writer, lock-free)
-        app->publishSensorSnapshot(topReading, botReading, topPower, botPower, app->getFsm().getTopSetpoint(),
-                                   app->getFsm().getBottomSetpoint());
+        ctx->sensorMailbox.publish(topReading, botReading, topPower, botPower, ctx->fsm.getTopSetpoint(),
+                                   ctx->fsm.getBottomSetpoint());
 
         // 5. Update Shared SystemContext for Core 0
-        syncSystemContext(app, topTemp, botTemp, topReading, botReading, topPower, botPower, topSsrOn, botSsrOn);
+        syncSystemContext(ctx, topTemp, botTemp, topReading, botReading, topPower, botPower, topSsrOn, botSsrOn);
 
         // Wait until next 200ms cycle (5 Hz)
         vTaskDelayUntil(&lastWakeTime, frequency);

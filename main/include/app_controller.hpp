@@ -38,11 +38,14 @@
 #include "pid/pid_controller.hpp"
 #include "safety/safety_watchdog.hpp"
 #include "sensor/max31856.hpp"
+#include "sensor_mailbox.hpp"
 #include "simulation/thermal_simulator.hpp"
 #include "storage/storage_manager.hpp"
 #include "system_context.hpp"
 #include "tasks/burstfire_task.hpp"
+#include "tasks/control_task.hpp"
 #include "tasks/input_task.hpp"
+#include "tasks/safety_task.hpp"
 #include "tasks/web_task.hpp"
 #include "web/rest_api.hpp"
 #include "web/usb_network.hpp"
@@ -98,55 +101,21 @@ public:
     void applySettingsToSubsystems();
 
     // Sensor & Control Snapshot Mailbox (Lock-Free Double Buffer for Core 1)
-    struct SensorSnapshot {
-        sensor::SensorReading top;
-        sensor::SensorReading bottom;
-        float topPower = 0.0f;
-        float bottomPower = 0.0f;
-        float topSetpoint = 0.0f;
-        float bottomSetpoint = 0.0f;
-    };
+    using SensorSnapshot = app::SensorSnapshot;
 
-    /**
-     * @brief Atomically publish new sensor readings and control state from control_task (Single-Writer).
-     * @param top Latest Top thermocouple reading.
-     * @param bottom Latest Bottom thermocouple reading.
-     * @param topPower Top PID output power (0-100%).
-     * @param bottomPower Bottom PID output power (0-100%).
-     * @param topSet Top target setpoint (°C).
-     * @param bottomSet Bottom target setpoint (°C).
-     */
+    /** @brief Atomically publish latest sensor readings and control outputs (Single-Writer). */
     void publishSensorSnapshot(const sensor::SensorReading& top, const sensor::SensorReading& bottom,
                                float topPower = 0.0f, float bottomPower = 0.0f, float topSet = 0.0f,
                                float bottomSet = 0.0f) {
-        uint8_t nextIdx = 1 - _snapshotIndex.load(std::memory_order_relaxed);
-        _sensorSnapshots[nextIdx].top = top;
-        _sensorSnapshots[nextIdx].bottom = bottom;
-        _sensorSnapshots[nextIdx].topPower = topPower;
-        _sensorSnapshots[nextIdx].bottomPower = bottomPower;
-        _sensorSnapshots[nextIdx].topSetpoint = topSet;
-        _sensorSnapshots[nextIdx].bottomSetpoint = bottomSet;
-        _snapshotIndex.store(nextIdx, std::memory_order_release);
+        _sensorMailbox.publish(top, bottom, topPower, bottomPower, topSet, bottomSet);
     }
 
-    /**
-     * @brief Atomically retrieve latest complete snapshot without blocking or locks.
-     * @param snapshot Output reference for the full synchronized snapshot.
-     */
-    void getSensorSnapshot(SensorSnapshot& snapshot) const {
-        uint8_t currIdx = _snapshotIndex.load(std::memory_order_acquire);
-        snapshot = _sensorSnapshots[currIdx];
-    }
+    /** @brief Atomically retrieve the latest synchronized sensor & control snapshot. */
+    void getSensorSnapshot(SensorSnapshot& snapshot) const { _sensorMailbox.get(snapshot); }
 
-    /**
-     * @brief Backward-compatible overload to retrieve just sensor readings.
-     * @param top Output reference for Top reading.
-     * @param bottom Output reference for Bottom reading.
-     */
+    /** @brief Backward-compatible overload retrieving only Top and Bottom sensor readings. */
     void getSensorSnapshot(sensor::SensorReading& top, sensor::SensorReading& bottom) const {
-        uint8_t currIdx = _snapshotIndex.load(std::memory_order_acquire);
-        top = _sensorSnapshots[currIdx].top;
-        bottom = _sensorSnapshots[currIdx].bottom;
+        _sensorMailbox.getReadings(top, bottom);
     }
 
     // Accessors for Tasks
@@ -179,8 +148,7 @@ private:
     PostReport _postReport{};          ///< Cached boot POST report
 
     // Sensor Double-Buffer Mailbox (Lock-Free)
-    std::array<SensorSnapshot, 2> _sensorSnapshots{};
-    std::atomic<uint8_t> _snapshotIndex{0};
+    SensorMailbox _sensorMailbox;
 
     // Hardware Actuators & Inputs
     output::OutputManager _outputs; ///< Actuator GPIO and buzzer output manager
@@ -206,6 +174,8 @@ private:
     web::WebServer _webServer; ///< HTTP REST API and WebSocket web server
 
     // Decoupled Task Contexts
+    SafetyTaskContext _safetyTaskContext;
+    ControlTaskContext _controlTaskContext;
     BurstfireTaskContext _burstfireTaskContext;
     WebTaskContext _webTaskContext;
     InputTaskContext _inputTaskContext;

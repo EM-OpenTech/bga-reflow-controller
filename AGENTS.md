@@ -282,6 +282,11 @@ Whenever editing C++ or header code, always run the local toolchain checks:
 
 *Note:* When modifying Web UI frontend assets (`assets/`), run `python3 tools/check_frontend.py` to validate web standards and `python3 tools/pack_web.py` before compiling to update embedded gzip payloads.
 
+### Cross-Layer Consistency & Completeness Check
+Whenever adding, renaming, or modifying shared contracts (constants, limits, schema versions, enums, REST/WebSocket fields, headers, or `EMBED_FILES` assets), explicitly verify all affected layers end-to-end across the entire project before finishing:
+- **Backend ↔ API ↔ Frontend:** Confirm C++ module/domain definitions, REST/WS serialization, and UI consumers/host mocks stay 100% synchronized.
+- **Build, Comments & Documentation:** Verify `CMakeLists.txt`, `sdkconfig.defaults`, code comments/docstrings, `CHANGELOG.md`, and affected `README.md` files reflect the actual implemented behavior with no orphaned or missing entries.
+
 ---
 
 ## 8. Git Commit & Release Conventions

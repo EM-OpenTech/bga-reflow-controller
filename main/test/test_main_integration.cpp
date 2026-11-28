@@ -233,12 +233,40 @@ static void test_main_fsm_command_queue_edge_cases() {
     // 6. Verify queue is empty now
     TEST_ASSERT_EQUAL(pdFALSE, xQueueReceive(app::g_fsmCmdQueue, &dummyCmd, 0));
 
-    // 7. Test uninitialized queue rejection (simulate g_fsmCmdQueue == nullptr)
+    // 7. Test urgent STOP dispatch when queue is completely full (evicts stale commands & frees profiles)
+    auto* staleProf = new config::ReflowProfile();
+    staleProf->name = "StaleProfile";
+    app::FsmCommand stale1{.type = app::FsmCommandType::PREHEAT, .profile = staleProf};
+    app::FsmCommand stale2{.type = app::FsmCommandType::REFLOW};
+    app::FsmCommand stale3{.type = app::FsmCommandType::SKIP_STEP};
+    app::FsmCommand stale4{.type = app::FsmCommandType::ENTER_BACKUP};
+    TEST_ASSERT_TRUE(app::fsmCmdPost(stale1));
+    TEST_ASSERT_TRUE(app::fsmCmdPost(stale2));
+    TEST_ASSERT_TRUE(app::fsmCmdPost(stale3));
+    TEST_ASSERT_TRUE(app::fsmCmdPost(stale4));
+
+    app::FsmCommand urgentStop{.type = app::FsmCommandType::STOP};
+    bool evicted = false;
+    TEST_ASSERT_TRUE(app::fsmCmdPostUrgent(urgentStop, &evicted));
+    TEST_ASSERT_TRUE(evicted);
+
+    app::FsmCommand receivedStop{};
+    TEST_ASSERT_EQUAL(pdTRUE, xQueueReceive(app::g_fsmCmdQueue, &receivedStop, 0));
+    TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(app::FsmCommandType::STOP), static_cast<uint8_t>(receivedStop.type));
+    TEST_ASSERT_EQUAL(pdFALSE, xQueueReceive(app::g_fsmCmdQueue, &dummyCmd, 0));
+
+    // Verify urgent STOP on non-full queue does not set evicted flag
+    TEST_ASSERT_TRUE(app::fsmCmdPostUrgent(urgentStop, &evicted));
+    TEST_ASSERT_FALSE(evicted);
+    TEST_ASSERT_EQUAL(pdTRUE, xQueueReceive(app::g_fsmCmdQueue, &receivedStop, 0));
+
+    // 8. Test uninitialized queue rejection (simulate g_fsmCmdQueue == nullptr)
     QueueHandle_t savedQueue = app::g_fsmCmdQueue;
     app::g_fsmCmdQueue = nullptr;
 
     TEST_ASSERT_FALSE(app::fsmCmdPost(overflowCmd));
     TEST_ASSERT_FALSE(app::fsmCmdPostFromISR(overflowCmd));
+    TEST_ASSERT_FALSE(app::fsmCmdPostUrgent(urgentStop));
 
     // Restore queue handle
     app::g_fsmCmdQueue = savedQueue;

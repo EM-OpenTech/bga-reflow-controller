@@ -196,6 +196,12 @@ void buildLimitsAndResolutions(cJSON* root) {
     cJSON_AddNumberToObject(resolutions, "TIME_SEC", config::Resolution::TIME_SEC);
     cJSON_AddNumberToObject(resolutions, "TIME_MS", config::Resolution::TIME_MS);
     cJSON_AddItemToObject(root, "resolutions", resolutions);
+
+    cJSON* schemaVersions = cJSON_CreateObject();
+    cJSON_AddNumberToObject(schemaVersions, "MACHINE_SETTINGS", config::Schema::MACHINE_SETTINGS);
+    cJSON_AddNumberToObject(schemaVersions, "REFLOW_PROFILE", config::Schema::REFLOW_PROFILE);
+    cJSON_AddNumberToObject(schemaVersions, "PID_LIBRARY", config::Schema::PID_LIBRARY);
+    cJSON_AddItemToObject(root, "schemaVersions", schemaVersions);
 }
 
 void parseSettingsFromRoot(const cJSON* root, config::MachineSettings& settings) {

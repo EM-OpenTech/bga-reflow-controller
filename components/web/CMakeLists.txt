@@ -38,6 +38,7 @@ idf_component_register(
         "build_assets/app.js.gz"
         "build_assets/chart.min.js.gz"
         "build_assets/de.js.gz"
+        "build_assets/manifest.json.gz"
 )
 
 target_include_directories(${COMPONENT_LIB} PRIVATE "../../main/include")
