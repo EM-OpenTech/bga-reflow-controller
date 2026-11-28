@@ -162,7 +162,7 @@ uint8_t sTune::Run() {
                     }
 
                     // Sliding tangent line calculation
-                    pvTangent = pvAvg - tangent.startVal();
+                    pvTangent = tangent.slope(pvAvg);
 
                     // Check for dead time
                     bool dt = false;

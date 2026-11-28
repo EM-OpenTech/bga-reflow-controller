@@ -109,8 +109,7 @@ enum class ReflowState : uint8_t {
 }
 
 [[nodiscard]] constexpr bool isModificationAllowed(ReflowState state) noexcept {
-    return state == ReflowState::IDLE || state == ReflowState::DONE || state == ReflowState::BACKUP ||
-           state == ReflowState::FAULT;
+    return state == ReflowState::IDLE || state == ReflowState::BACKUP || state == ReflowState::FAULT;
 }
 
 // ============================================================================

@@ -1014,14 +1014,14 @@ function isModificationBlocked(state = store.stateEnum) {
     if (!isConnectionLive()) {
         return true;
     }
-    return isHeatingProcess(state) || state === ReflowState.BACKUP;
+    return isHeatingProcess(state) || state === ReflowState.DONE || state === ReflowState.BACKUP;
 }
 
 function isChartProfileBlocked(state = store.stateEnum) {
     if (!isConnectionLive()) {
         return true;
     }
-    return state !== ReflowState.IDLE && state !== ReflowState.DONE;
+    return state !== ReflowState.IDLE;
 }
 
 function canStartPreheat(state = store.stateEnum) {
@@ -2028,7 +2028,7 @@ function appendChartData(elapsedSec, topTemp, topSet, bottomTemp, bottomSet, mar
 
         // Rolling 3-hour window: If history has shifted beyond time 0, slide chart min smoothly
         if (ds0.length > 0) {
-            chartInstance.options.scales.x.min = ds0[0].x;
+            chartInstance.options.scales.x.min = ds0[0].x > 5 ? ds0[0].x : 0;
         }
     }
 
@@ -2095,7 +2095,8 @@ async function restoreHistory() {
                 }
             }
 
-            const minTime = data.points[0][0] || 0;
+            const rawMinTime = data.points[0][0] || 0;
+            const minTime = rawMinTime > 5 ? rawMinTime : 0;
             const maxTime = data.points[data.points.length - 1][0] || 0;
             chartInstance.options.scales.x.min = minTime;
             const currentMax = chartInstance.options.scales.x.suggestedMax || 600;

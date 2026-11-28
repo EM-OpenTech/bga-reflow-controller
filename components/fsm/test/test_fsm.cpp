@@ -1009,9 +1009,9 @@ static void test_fsm_state_predicates_ssot() {
     TEST_ASSERT_FALSE(fsm::isProcessActive(ReflowState::FAULT));
     TEST_ASSERT_FALSE(fsm::isProcessActive(ReflowState::BACKUP));
 
-    // 7. isModificationAllowed: IDLE, DONE, BACKUP, FAULT
+    // 7. isModificationAllowed: IDLE, BACKUP, FAULT (DONE and active processes blocked)
     TEST_ASSERT_TRUE(fsm::isModificationAllowed(ReflowState::IDLE));
-    TEST_ASSERT_TRUE(fsm::isModificationAllowed(ReflowState::DONE));
+    TEST_ASSERT_FALSE(fsm::isModificationAllowed(ReflowState::DONE));
     TEST_ASSERT_TRUE(fsm::isModificationAllowed(ReflowState::BACKUP));
     TEST_ASSERT_TRUE(fsm::isModificationAllowed(ReflowState::FAULT));
     TEST_ASSERT_FALSE(fsm::isModificationAllowed(ReflowState::PREHEAT));

@@ -666,7 +666,7 @@
     cursor: pointer;
     width: 14px;
     height: 14px;
-    border: 1px solid var(--card-border);
+    border: 1px solid var(--text-muted);
     border-radius: 3px;
     background-color: var(--input-bg);
     vertical-align: middle;
@@ -675,6 +675,10 @@
     transition:
         background-color 0.15s ease,
         border-color 0.15s ease;
+}
+
+.ctrl-strip-checkbox:hover {
+    border-color: var(--text-soft);
 }
 
 .ctrl-strip-checkbox:checked {

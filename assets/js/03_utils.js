@@ -105,14 +105,14 @@ function isModificationBlocked(state = store.stateEnum) {
     if (!isConnectionLive()) {
         return true;
     }
-    return isHeatingProcess(state) || state === ReflowState.BACKUP;
+    return isHeatingProcess(state) || state === ReflowState.DONE || state === ReflowState.BACKUP;
 }
 
 function isChartProfileBlocked(state = store.stateEnum) {
     if (!isConnectionLive()) {
         return true;
     }
-    return state !== ReflowState.IDLE && state !== ReflowState.DONE;
+    return state !== ReflowState.IDLE;
 }
 
 function canStartPreheat(state = store.stateEnum) {
