@@ -28,6 +28,7 @@
  */
 
 #include "app_controller.hpp"
+#include "debug/crash_log.hpp"
 #include "driver/gpio.h"
 #include "esp_heap_caps.h"
 #include "esp_log.h"
@@ -324,6 +325,7 @@ bool AppController::begin() {
         ESP_LOGE(TAG, "LittleFS mount failed!");
         return false;
     }
+    debug::init();
     _storage.loadSettings(_settings);
     ESP_LOGI(TAG, "Settings loaded from Flash (PID enabled: %d, defaultProfile: '%s')", _settings.pidLibraryEnabled,
              _settings.defaultProfile.c_str());

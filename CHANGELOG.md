@@ -9,6 +9,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+* **Permanent Post-Mortem Crash Logger & Chunked Diagnostics Bundle (`components/debug`, `main`, `components/web`, `assets`)**:
+  * **Renamed & Integrated `crash_log`:** Renamed `dev_log` to `crash_log` and permanently wired `debug::init()` into `AppController::begin()` (after LittleFS mount) and `debug::append()` into `WebServer` `customLogHook`.
+  * **2-File Crash Rotation & Health Snapshot:** Rotates `/littlefs/logs/last_crash.txt` $\rightarrow$ `prev_crash.txt` on reboot after a crash, records UTC timestamps when RTC/NTP is synced, and captures periodic pre-crash heap/stack headroom snapshots (`web_task`, every 5 s) in `__NOINIT_ATTR` RAM.
+  * **Low-RAM Chunked `GET /api/diagnostics` & `GET /api/crashlog`:** Added `diagnostic_bundle` streaming `firmware` (`uptime`, `appElfSha256`), deduplicated `status`, `settings`, chronological `liveCliLog` + `crashLogs` line arrays, and Base64-encoded flash `coredump` (when present) in small chunks.
+  * **Web UI Integration:** Added compact Diagnostics download button inside the status-log dropdown (`#status-log-dropdown`) with `Modal.confirm` prompt and localized DE/EN strings.
+  * **Unit & Edge-Case Tests:** Added `test_crash_and_diagnostics.cpp` (`246 Tests, 0 Failures` under ASan/UBSan).
+
+### Changed
+
+* **FSM & UI `DONE` State Locking (`components/fsm`, `assets`)**: Disallowed profile and parameter modifications in `ReflowState::DONE` across backend (`isModificationAllowed`) and frontend (`isModificationBlocked`, `isChartProfileBlocked`).
+* **Chart & UI Polish (`assets`, `tools/check_frontend.py`)**: Clamped initial chart timeline offset (`<= 5 s` $\rightarrow$ `0m`), themed OTA progress bar with CSS variables for Light/Dark modes, refined strip checkbox borders, and raised frontend gzip budget to `165 KB`.
+* **sTune Slope Deduplication (`components/sTune-2.4.0_Library/sTune.cpp`)**: Delegated sliding tangent calculation to `sTan::slope()` with `std::isfinite` guard.
+
 ---
 
 ## [1.0.0-beta.6] - 2026-11-28

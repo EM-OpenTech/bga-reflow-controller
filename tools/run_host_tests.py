@@ -40,6 +40,7 @@ INCLUDES = [
     "-I", str(REPO_ROOT / "components" / "input" / "include"),
     "-I", str(REPO_ROOT / "components" / "storage" / "include"),
     "-I", str(REPO_ROOT / "components" / "web" / "include"),
+    "-I", str(REPO_ROOT / "components" / "debug" / "include"),
     "-I", str(REPO_ROOT / "main" / "include"),
     "-I", str(REPO_ROOT / "managed_components" / "espressif__cjson" / "cJSON"),
 ]
@@ -99,6 +100,10 @@ SOURCES = [
     str(REPO_ROOT / "components" / "web" / "src" / "web_server.cpp"),
     str(REPO_ROOT / "components" / "web" / "src" / "rest_api.cpp"),
     str(REPO_ROOT / "components" / "web" / "test" / "test_web.cpp"),
+    # Debug & Diagnostics
+    str(REPO_ROOT / "components" / "debug" / "crash_log.cpp"),
+    str(REPO_ROOT / "components" / "debug" / "diagnostic_bundle.cpp"),
+    str(REPO_ROOT / "components" / "debug" / "test" / "test_crash_and_diagnostics.cpp"),
     # Main Integration & SystemContext
     str(REPO_ROOT / "main" / "src" / "system_context.cpp"),
     str(REPO_ROOT / "main" / "src" / "fsm_command_queue.cpp"),

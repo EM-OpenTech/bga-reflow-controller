@@ -73,6 +73,12 @@ const DEFAULT_STRINGS = {
     'ctrl.skip_disabled_hint': 'Step skipping only available during active reflow phases',
     'ctrl.locked_done_hint': 'Process complete. Waiting for reset to IDLE...',
     'nav.backup_locked_hint': 'Backup is locked during active heating or autotune',
+    'nav.diagnostics': 'Diagnostics',
+    'nav.diagnostics_title': 'Download Diagnostics Bundle (Logs & Coredump)',
+    'nav.diagnostics_confirm_title': 'Download Diagnostics',
+    'nav.diagnostics_confirm_body':
+        'Download full system diagnostics bundle (status, settings, CLI logs, crash logs, and coredump if present)?',
+    'nav.diagnostics_confirm_btn': 'Download',
 
     'chart.axis_runtime': 'Runtime (min)',
     'chart.axis_temperature': 'Temperature (°C)',

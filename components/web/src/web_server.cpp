@@ -28,6 +28,7 @@
  */
 
 #include "web/web_server.hpp"
+#include "debug/crash_log.hpp"
 #include "esp_log.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
@@ -115,6 +116,8 @@ int customLogHook(const char* fmt, va_list args) {
             std::string clean = stripAnsiEscapeCodes(buf.data(), len);
             if (!clean.empty()) {
                 web::appendLogLine(clean);
+                debug::append(clean.data(), clean.size());
+                debug::append("\n", 1);
             }
         }
     }
@@ -238,8 +241,10 @@ void WebServer::registerRoutes() {
     // 9. REST API: Backup Tracking
     registerRoute("/api/backup/complete", HTTP_POST, RestApi::postBackupCompleteHandler);
 
-    // 10. REST API: 1-Click Web OTA Firmware Update
+    // 10. REST API: 1-Click Web OTA Firmware Update & System Diagnostics
     registerRoute("/api/ota", HTTP_POST, RestApi::postOtaUpdateHandler);
+    registerRoute("/api/diagnostics", HTTP_GET, RestApi::getDiagnosticsHandler);
+    debug::registerRoutes(_serverHandle);
 
     // 11. Static File Server (Wildcard fallback for / and all files)
     registerRoute("/*", HTTP_GET, StaticFileServer::fileGetHandler);

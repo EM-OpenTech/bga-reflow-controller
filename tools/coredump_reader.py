@@ -26,11 +26,14 @@ python3 tools/coredump_reader.py --erase
 """
 
 import argparse
+import base64
 import glob
+import json
 import os
 import struct
 import subprocess
 import sys
+import tempfile
 
 # =============================================================================
 # Xtensa Architecture Exception Causes & Descriptions
@@ -485,18 +488,67 @@ def parse_coredump(coredump_path, elf_path=None):
 # Main Entry Point & CLI Parser
 # =============================================================================
 
+def parse_diagnostics_bundle(bundle_path, elf_path):
+    """Extract metadata and optional Base64 coredump from bga-diagnostics.json."""
+    if not os.path.exists(bundle_path):
+        print(f"Error: Diagnostics bundle '{bundle_path}' not found.")
+        sys.exit(1)
+
+    try:
+        with open(bundle_path, 'r', encoding='utf-8') as f:
+            bundle = json.load(f)
+    except Exception as exc:
+        print(f"Error: Failed to parse JSON bundle '{bundle_path}': {exc}")
+        sys.exit(1)
+
+    fw = bundle.get('firmware', {})
+    post = bundle.get('status', {}).get('post', {})
+    print(f"[*] Diagnostics Bundle: {bundle_path}")
+    print(f"    - Firmware:     {fw.get('version', 'unknown')} (uptime: {fw.get('uptime', 'n/a')})")
+    if fw.get('appElfSha256'):
+        print(f"    - App SHA256:   {fw['appElfSha256']}")
+    if post.get('resetReasonStr'):
+        print(f"    - Reset Reason: {post['resetReasonStr']} (code {post.get('resetReason', '?')})")
+
+    cd = bundle.get('coredump', {})
+    if not cd.get('available') or not cd.get('imageBase64'):
+        print("[*] Coredump: No valid coredump contained in this diagnostics bundle (skipped).")
+        return
+
+    try:
+        raw_bytes = base64.b64decode(cd['imageBase64'])
+    except Exception as exc:
+        print(f"Error: Failed to decode coredump Base64 payload: {exc}")
+        sys.exit(1)
+
+    print(f"[*] Extracted coredump from bundle ({len(raw_bytes)} bytes) -> analyzing...")
+    tmp_path = None
+    try:
+        with tempfile.NamedTemporaryFile(prefix='bga_cd_', suffix='.bin', delete=False) as tmp:
+            tmp.write(raw_bytes)
+            tmp_path = tmp.name
+        parse_coredump(tmp_path, elf_path)
+    finally:
+        if tmp_path and os.path.exists(tmp_path):
+            os.remove(tmp_path)
+
+
 def main():
     epilog_text = """Typische Befehle / Examples:
-  # 1. Automatisch vom ESP herunterladen und analysieren:
+  # 1. Automatisch pruefen (bga-diagnostics.json -> coredump.bin + ELF):
+  python3 tools/coredump_reader.py
+
+  # 2. Automatisch vom ESP herunterladen und analysieren:
   python3 tools/coredump_reader.py -f
 
-  # 2. Mit explizitem Port und schnellerer Baudrate:
+  # 3. Mit explizitem Port und schnellerer Baudrate:
   python3 tools/coredump_reader.py -f -p /dev/cu.usbmodem1101 -b 460800
 
-  # 3. Reine Offline-Analyse einer bestehenden Datei:
-  python3 tools/coredump_reader.py coredump.bin
+  # 4. Reine Offline-Analyse (JSON-Bundle oder .bin):
+  python3 tools/coredump_reader.py bga-diagnostics.json
+  python3 tools/coredump_reader.py coredump.bin build/bga_reflow_controller.elf
 
-  # 4. Coredump-Partition auf dem ESP32 loeschen:
+  # 5. Coredump-Partition auf dem ESP32 loeschen:
   python3 tools/coredump_reader.py --erase
 """
     parser = argparse.ArgumentParser(
@@ -507,8 +559,8 @@ def main():
     parser.add_argument(
         'coredump',
         nargs='?',
-        default='coredump.bin',
-        help="Path to coredump binary (default: coredump.bin)",
+        default=None,
+        help="Path to bga-diagnostics.json or coredump.bin (default: auto-detect)",
     )
     parser.add_argument(
         'elf',
@@ -565,17 +617,40 @@ def main():
         return
 
     if args.fetch:
+        target_bin = args.coredump or 'coredump.bin'
         success = fetch_coredump_from_esp(
             port=args.port,
             baud=args.baud,
             addr=args.addr,
             size=args.size,
-            output_file=args.coredump,
+            output_file=target_bin,
         )
         if not success:
             sys.exit(1)
+        args.coredump = target_bin
 
-    parse_coredump(args.coredump, args.elf)
+    # Auto-detect input file when none was specified
+    if args.coredump is None:
+        if os.path.exists('bga-diagnostics.json'):
+            print("[*] Auto-detect: Found 'bga-diagnostics.json' (using diagnostics bundle).")
+            args.coredump = 'bga-diagnostics.json'
+        elif os.path.exists('coredump.bin'):
+            print("[*] Auto-detect: 'bga-diagnostics.json' not found -> using 'coredump.bin'.")
+            args.coredump = 'coredump.bin'
+        else:
+            print("[!] Auto-detect: Neither 'bga-diagnostics.json' nor 'coredump.bin' found (skipped).")
+            print("    Place a downloaded 'bga-diagnostics.json' in the repo root, or run with '-f' to fetch from ESP32.")
+            return
+
+    if os.path.exists(args.elf):
+        print(f"[*] ELF symbols:  Found '{args.elf}' (C++ symbol resolution active).")
+    else:
+        print(f"[*] ELF symbols:  '{args.elf}' not found (skipping C++ function name resolution).")
+
+    if args.coredump.lower().endswith('.json'):
+        parse_diagnostics_bundle(args.coredump, args.elf)
+    else:
+        parse_coredump(args.coredump, args.elf)
 
 
 if __name__ == '__main__':

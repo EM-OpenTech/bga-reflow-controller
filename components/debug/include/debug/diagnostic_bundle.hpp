@@ -1,0 +1,74 @@
+// SPDX-FileCopyrightText: 2026 EM-OpenTech
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+/**
+ * @file diagnostic_bundle.hpp
+ * @brief One-click system diagnostics bundle builder (status, settings, logs, coredump).
+ *
+ * @copyright Copyright (C) 2026 EM-OpenTech, AGPL-3.0-or-later
+ * @see https://github.com/EM-OpenTech/bga-reflow-controller
+ */
+
+#pragma once
+#ifndef DEBUG_DIAGNOSTIC_BUNDLE_HPP
+#define DEBUG_DIAGNOSTIC_BUNDLE_HPP
+
+#include <cstddef>
+#include <cstdint>
+#include <string>
+
+namespace debug {
+
+// ============================================================================
+// Diagnostic Bundle Input & API
+// ============================================================================
+
+struct DiagnosticBundleInput {
+    std::string statusJson;   ///< Optional /api/status JSON snapshot
+    std::string settingsJson; ///< Optional serialized MachineSettings JSON (no NVS secrets)
+};
+
+/**
+ * @brief Encodes a binary byte buffer into standard RFC 4648 Base64.
+ * @param data Pointer to raw bytes.
+ * @param len Byte length.
+ * @return Base64-encoded string.
+ */
+[[nodiscard]] std::string base64Encode(const uint8_t* data, size_t len);
+
+/**
+ * @brief Checks whether a valid coredump image exists in the flash coredump partition.
+ * @return true If a valid coredump image is available for download.
+ */
+[[nodiscard]] bool hasValidCoreDump();
+
+/**
+ * @brief Erases any stored coredump image from the flash coredump partition.
+ * @return true On success (or when running on host).
+ */
+bool clearCoreDump();
+
+/**
+ * @brief Builds a complete JSON diagnostics bundle containing firmware info,
+ *        system status, machine settings, live CLI ring buffer, last 2 crash logs,
+ *        and optional coredump data (if present in flash).
+ * @param input Pre-collected status and settings JSON snapshots.
+ * @return Formatted JSON string.
+ */
+[[nodiscard]] std::string buildDiagnosticBundleJson(const DiagnosticBundleInput& input);
+
+/// Callback used by streamDiagnosticBundleJson to emit output chunks incrementally.
+using ChunkWriter = bool (*)(const char* data, size_t len, void* ctx);
+
+/**
+ * @brief Streams the complete JSON diagnostics bundle in small chunks (low RAM footprint).
+ * @param input Pre-collected status and settings JSON snapshots.
+ * @param writeChunk Callback invoked for each output chunk; return false to abort.
+ * @param ctx Opaque user pointer forwarded to writeChunk.
+ * @return true If the entire bundle was streamed successfully.
+ */
+bool streamDiagnosticBundleJson(const DiagnosticBundleInput& input, ChunkWriter writeChunk, void* ctx);
+
+} // namespace debug
+
+#endif // DEBUG_DIAGNOSTIC_BUNDLE_HPP

@@ -21,6 +21,7 @@ extern void run_sensor_tests();
 extern void run_input_tests();
 extern void run_storage_tests();
 extern void run_web_tests();
+extern void run_crash_and_diagnostics_tests();
 extern void run_main_integration_tests();
 
 void setUp() {}
@@ -86,10 +87,13 @@ int main() {
     printf("\n--> [10/12] Running LittleFS Storage Tests...\n");
     run_storage_tests();
 
-    printf("\n--> [11/12] Running Web, Telemetry, CORS & Security Tests...\n");
+    printf("\n--> [11/13] Running Web, Telemetry, CORS & Security Tests...\n");
     run_web_tests();
 
-    printf("\n--> [12/12] Running Main SystemContext & Inter-Core Queue Tests...\n");
+    printf("\n--> [12/13] Running CrashLog & Diagnostic Bundle Tests...\n");
+    run_crash_and_diagnostics_tests();
+
+    printf("\n--> [13/13] Running Main SystemContext & Inter-Core Queue Tests...\n");
     run_main_integration_tests();
 
     printf("\n======================================================================\n");

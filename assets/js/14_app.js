@@ -447,6 +447,56 @@ window.restoreZipArchiveFromFile = ReflowApp.restoreZipArchiveFromFile;
 window.restorePidLibraryFromFile = ReflowApp.restorePidLibraryFromFile;
 window.restoreSettingsFromFile = ReflowApp.restoreSettingsFromFile;
 window.importProfileFromFile = ReflowApp.importProfileFromFile;
+async function downloadDiagnostics() {
+    if (typeof Modal !== 'undefined' && typeof Modal.confirm === 'function') {
+        const confirmed = await Modal.confirm(
+            t(
+                'nav.diagnostics_confirm_body',
+                'Download full system diagnostics bundle (status, settings, CLI logs, crash logs, and coredump if present)?'
+            ),
+            {
+                type: 'info',
+                title: t('nav.diagnostics_confirm_title', 'Download Diagnostics'),
+                confirmLabel: t('nav.diagnostics_confirm_btn', 'Download'),
+                confirmClass: 'btn-primary',
+            }
+        );
+        if (!confirmed) {
+            return;
+        }
+    }
+
+    const btn = document.getElementById('btn-download-diagnostics');
+    if (btn) {
+        btn.disabled = true;
+    }
+    try {
+        const res = await fetch('/api/diagnostics', { cache: 'no-store' });
+        if (!res.ok) {
+            throw new Error(`HTTP ${res.status}`);
+        }
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'bga-diagnostics.json';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+    } catch (err) {
+        console.error('Diagnostics download failed:', err);
+        if (typeof showToast === 'function') {
+            showToast('Diagnostics download failed', 'error');
+        }
+    } finally {
+        if (btn) {
+            btn.disabled = false;
+        }
+    }
+}
+
 window.showBackupStatus = ReflowApp.showBackupStatus;
 window.onOtaFileSelected = ReflowApp.onOtaFileSelected;
 window.startOtaUpload = ReflowApp.startOtaUpload;
+window.downloadDiagnostics = downloadDiagnostics;

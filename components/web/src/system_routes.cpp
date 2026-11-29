@@ -26,6 +26,8 @@
 
 #include "web/system_routes.hpp"
 #include "cJSON.h"
+#include "debug/crash_log.hpp"
+#include "debug/diagnostic_bundle.hpp"
 #include "esp_app_desc.h"
 #include "esp_heap_caps.h"
 #include "esp_log.h"
@@ -321,16 +323,11 @@ bool isModificationPermitted(const fsm::ReflowFSM* fsm) {
     return fsm->isModificationAllowed();
 }
 
-} // anonymous namespace
-
-esp_err_t SystemRoutes::getStatusHandler(httpd_req_t* req) {
-    const auto& ctx = ApiContext::instance();
-    if (ctx.fsm == nullptr) {
-        httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "FSM not ready");
-        return ESP_OK;
-    }
-
+std::string buildStatusJson(const ApiContext& ctx) {
     cJSON* root = cJSON_CreateObject();
+    if (root == nullptr) {
+        return "";
+    }
     buildSystemInfo(root);
     buildStateInfo(root, ctx);
     buildMemoryInfo(root, ctx.taskHandles);
@@ -341,14 +338,65 @@ esp_err_t SystemRoutes::getStatusHandler(httpd_req_t* req) {
     char* rendered = cJSON_PrintUnformatted(root);
     cJSON_Delete(root);
     if (rendered == nullptr) {
+        return "";
+    }
+    std::string out(rendered);
+    cJSON_free(rendered);
+    return out;
+}
+
+} // anonymous namespace
+
+esp_err_t SystemRoutes::getStatusHandler(httpd_req_t* req) {
+    const auto& ctx = ApiContext::instance();
+    if (ctx.fsm == nullptr) {
+        httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "FSM not ready");
+        return ESP_OK;
+    }
+
+    const std::string statusJson = buildStatusJson(ctx);
+    if (statusJson.empty()) {
         httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "JSON allocation failed");
         return ESP_OK;
     }
 
     httpd_resp_set_type(req, "application/json");
-    httpd_resp_sendstr(req, rendered);
-    cJSON_free(rendered);
+    httpd_resp_sendstr(req, statusJson.c_str());
     return ESP_OK;
+}
+
+esp_err_t SystemRoutes::getDiagnosticsHandler(httpd_req_t* req) {
+    const auto& ctx = ApiContext::instance();
+    if (ctx.fsm == nullptr) {
+        httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "FSM not ready");
+        return ESP_OK;
+    }
+
+    debug::DiagnosticBundleInput input{};
+    input.statusJson = buildStatusJson(ctx);
+
+    if (ctx.settings != nullptr) {
+        storage::JsonSerializer::serializeSettings(*ctx.settings, input.settingsJson);
+    } else if (ctx.storage != nullptr) {
+        config::MachineSettings settings;
+        if (ctx.storage->loadSettings(settings)) {
+            storage::JsonSerializer::serializeSettings(settings, input.settingsJson);
+        }
+    }
+
+    httpd_resp_set_type(req, "application/json");
+    httpd_resp_set_hdr(req, "Content-Disposition", "attachment; filename=\"bga-diagnostics.json\"");
+    httpd_resp_set_hdr(req, "Cache-Control", "no-cache, no-store, must-revalidate");
+
+    auto chunkWriter = [](const char* data, size_t len, void* userCtx) -> bool {
+        auto* httpReq = static_cast<httpd_req_t*>(userCtx);
+        return (httpd_resp_send_chunk(httpReq, data, static_cast<ssize_t>(len)) == ESP_OK);
+    };
+
+    if (!debug::streamDiagnosticBundleJson(input, chunkWriter, req)) {
+        return ESP_FAIL;
+    }
+    return httpd_resp_send_chunk(req, nullptr, 0);
 }
 
 esp_err_t SystemRoutes::getSettingsHandler(httpd_req_t* req) {

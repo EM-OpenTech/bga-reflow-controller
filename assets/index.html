@@ -106,9 +106,30 @@
                     <div id="status-log-dropdown" class="status-log-dropdown">
                         <div class="status-log-header">
                             <span data-lang="status.log_title">SYSTEM / ERROR LOG</span>
-                            <span class="u-subtext-meta" data-lang="status.log_sub"
-                                >ESP32 Diagnostic</span
+                            <button
+                                type="button"
+                                id="btn-download-diagnostics"
+                                class="btn-diag-pill"
+                                onclick="downloadDiagnostics()"
+                                data-lang-title="nav.diagnostics_title"
+                                title="Download Diagnostics Bundle"
                             >
+                                <svg
+                                    class="diag-icon"
+                                    viewBox="0 0 24 24"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    stroke-width="2"
+                                    stroke-linecap="round"
+                                    stroke-linejoin="round"
+                                    aria-hidden="true"
+                                >
+                                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                                    <polyline points="7 10 12 15 17 10" />
+                                    <line x1="12" y1="15" x2="12" y2="3" />
+                                </svg>
+                                <span data-lang="nav.diagnostics">Diagnostics</span>
+                            </button>
                         </div>
                         <div id="status-log-list" class="status-log-body">
                             <div

@@ -73,6 +73,8 @@ The `web` component runs on **CPU Core 0** (`web_task`, Priority 5) to completel
 
 ### System Telemetry & Configuration
 * **`GET /api/status`**: Complete diagnostic snapshot including active FSM state, live temperatures, FreeRTOS stack high-watermarks (`safety`, `burstfire`, `control`, `input`, `web`), heap memory headroom, boot POST diagnostics, LittleFS storage wear-leveling metrics, and compile-time validation limits.
+* **`GET /api/diagnostics`**: Streams the complete One-Click Diagnostics Bundle (`bga-diagnostics.json`) in chunks (`firmware` with `uptime` and `appElfSha256`, deduplicated `status`, `settings`, chronological `liveCliLog` + `lastCrash`/`prevCrash` arrays, and Base64-encoded flash `coredump` when available).
+* **`GET /api/crashlog`**: Streams the latest persisted post-mortem crash report (`/littlefs/logs/last_crash.txt`) as plain text.
 * **`GET /api/settings`**: Returns current machine settings (thermal limits, watchdog windows, PID gains, sensor calibration offsets).
 * **`POST /api/settings`**: Validates and persists new machine settings to LittleFS, then dispatches `FsmCommandType::RELOAD_SETTINGS` to Core 1, updating live watchdog, thermal limits, and actuator configs **immediately in RAM without requiring an MCU reboot**. (Modification is safely blocked during active heating cycles).
 * **`GET /api/theme`** / **`POST /api/theme`**: Convenience wrappers for user UI theme preference (`dark` / `light`).

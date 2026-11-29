@@ -199,7 +199,7 @@ The firmware features an automated, boot-time verification framework executed du
 
 ### 6.1 Unified Boot-Time Test Runner (`main/src/test_runner.cpp`)
 
-The master test runner `app::runAllUnitTests()` orchestrates all 12 test suites across the 11 firmware components, executing a total of **235 automated unit and integration tests** (all 235 tests natively executable on host CPU under Clang ASan/UBSan):
+The master test runner `app::runAllUnitTests()` orchestrates all 13 test suites across the 12 firmware components, executing a total of **246 automated unit and integration tests** (all 246 tests natively executable on host CPU under Clang ASan/UBSan):
 
 | # | Subsystem Test Runner | Module / Test File | Coverage Focus |
 |---|:---|:---|:---|
@@ -214,7 +214,8 @@ The master test runner `app::runAllUnitTests()` orchestrates all 12 test suites 
 | 9 | `run_storage_tests()` | `components/storage/test/test_storage.cpp` | LittleFS I/O, wear-leveling quotas, atomic staging, profile write protection. |
 | 10 | `run_fsm_tests()` | `components/fsm/test/test_fsm.cpp` | StepRunner, state transitions, Soak/Reflow ramp rates, passive cooling. |
 | 11 | `run_web_tests()` | `components/web/test/test_web.cpp` | REST API routes, JSON parsing, empty PID library handling, WebSocket frames. |
-| 12 | `run_main_integration_tests()` | `main/test/test_main_integration.cpp` | SystemContext atomic locking, cross-core FSM queue, TWDT lifecycle. |
+| 12 | `run_crash_and_diagnostics_tests()` | `components/debug/test/test_crash_and_diagnostics.cpp` | `__NOINIT_ATTR` ring buffer, pre-crash health snapshot, Base64, chunked diagnostics bundle. |
+| 13 | `run_main_integration_tests()` | `main/test/test_main_integration.cpp` | SystemContext atomic locking, cross-core FSM queue, TWDT lifecycle. |
 
 ### 6.2 High-Visibility Failure Diagnostics via Linker Wrap (`-Wl,--wrap=UnityDefaultTestRun`)
 

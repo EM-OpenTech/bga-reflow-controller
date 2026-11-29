@@ -83,6 +83,41 @@ header {
     box-shadow: 0 2px 10px var(--accent-glow);
 }
 
+/* Compact Diagnostics Download Button (inside status-log-dropdown header) */
+.btn-diag-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.22rem 0.55rem;
+    border-radius: var(--radius-pill);
+    border: 1px solid var(--card-border);
+    background: var(--surface-2);
+    color: var(--text-soft);
+    font-weight: 600;
+    font-size: 0.72rem;
+    cursor: pointer;
+    touch-action: manipulation;
+    white-space: nowrap;
+    transition: all 0.2s ease;
+}
+
+.btn-diag-pill:hover {
+    color: var(--text-main);
+    border-color: var(--accent);
+    background: var(--btn-outline-hover);
+}
+
+.btn-diag-pill:disabled {
+    opacity: 0.6;
+    cursor: wait;
+}
+
+.btn-diag-pill .diag-icon {
+    width: 14px;
+    height: 14px;
+    flex-shrink: 0;
+}
+
 /* System Status: Right Column (status badge + theme toggle) */
 /* flex:1 + justify-content:flex-end mirrors .brand on the left → tabs stay centered */
 .system-status {

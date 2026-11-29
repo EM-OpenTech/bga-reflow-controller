@@ -27,8 +27,12 @@
  */
 
 #include "tasks/web_task.hpp"
+#include "debug/crash_log.hpp"
+#include "esp_heap_caps.h"
 #include "esp_log.h"
+#include "esp_system.h"
 #include "esp_task_wdt.h"
+#include "esp_timer.h"
 #include "system_context.hpp"
 #include "web/api_context.hpp"
 #include "web/web_server.hpp"
@@ -101,6 +105,7 @@ void webTask(void* pvParameters) {
     esp_task_wdt_add(nullptr);
 
     constexpr TickType_t PERIOD_TICKS = pdMS_TO_TICKS(500); // 2 Hz (500 ms)
+    uint32_t healthTickCounter = 0;
 
     while (true) {
         esp_task_wdt_reset();
@@ -112,8 +117,24 @@ void webTask(void* pvParameters) {
         // 2. Broadcast to all active WebSocket clients
         ctx->webServer.broadcastTelemetry(t);
 
-        // 3. Process deferred settings commit to Flash once active heating process is idle
+        // 2b. Periodically record pre-crash health snapshot in __NOINIT_ATTR RAM (every 5s)
         auto& apiCtx = web::ApiContext::instance();
+        if ((healthTickCounter++ % 10U) == 0U) {
+            debug::HealthSnapshot hs{};
+            hs.uptimeSec = static_cast<uint32_t>(esp_timer_get_time() / 1000000LL);
+            hs.freeHeapBytes = esp_get_free_heap_size();
+            hs.minFreeHeapBytes = esp_get_minimum_free_heap_size();
+            hs.largestFreeBlockBytes = heap_caps_get_largest_free_block(MALLOC_CAP_8BIT);
+            const auto& handles = apiCtx.taskHandles;
+            hs.safetyStackBytes = handles.safetyTask ? uxTaskGetStackHighWaterMark(handles.safetyTask) : 0U;
+            hs.burstfireStackBytes = handles.burstfireTask ? uxTaskGetStackHighWaterMark(handles.burstfireTask) : 0U;
+            hs.controlStackBytes = handles.controlTask ? uxTaskGetStackHighWaterMark(handles.controlTask) : 0U;
+            hs.inputStackBytes = handles.inputTask ? uxTaskGetStackHighWaterMark(handles.inputTask) : 0U;
+            hs.webStackBytes = handles.webTask ? uxTaskGetStackHighWaterMark(handles.webTask) : 0U;
+            debug::updateHealthSnapshot(hs);
+        }
+
+        // 3. Process deferred settings commit to Flash once active heating process is idle
         if (apiCtx.pendingSettingsSave && apiCtx.storage != nullptr && apiCtx.settings != nullptr &&
             apiCtx.fsm != nullptr) {
             const auto st = apiCtx.fsm->getState();

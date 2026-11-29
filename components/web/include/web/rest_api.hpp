@@ -83,6 +83,7 @@ public:
     static esp_err_t postBackupCompleteHandler(httpd_req_t* req) {
         return SystemRoutes::postBackupCompleteHandler(req);
     }
+    static esp_err_t getDiagnosticsHandler(httpd_req_t* req) { return SystemRoutes::getDiagnosticsHandler(req); }
     static esp_err_t postOtaUpdateHandler(httpd_req_t* req) { return OtaRoutes::postOtaUpdateHandler(req); }
 
     /**

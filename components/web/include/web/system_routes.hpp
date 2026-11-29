@@ -93,6 +93,11 @@ public:
      * @brief POST /api/backup/complete - Mark system backup as executed for this session.
      */
     static esp_err_t postBackupCompleteHandler(httpd_req_t* req);
+
+    /**
+     * @brief GET /api/diagnostics - Export full diagnostics bundle (status, settings, logs, coredump).
+     */
+    static esp_err_t getDiagnosticsHandler(httpd_req_t* req);
 };
 
 } // namespace web

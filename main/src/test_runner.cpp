@@ -48,6 +48,7 @@ extern void run_input_tests();
 extern void run_storage_tests();
 extern void run_fsm_tests();
 extern void run_web_tests();
+extern void run_crash_and_diagnostics_tests();
 extern void run_main_integration_tests();
 
 // ============================================================================
@@ -101,6 +102,8 @@ bool runAllUnitTests() {
     run_fsm_tests();
     vTaskDelay(pdMS_TO_TICKS(1));
     run_web_tests();
+    vTaskDelay(pdMS_TO_TICKS(1));
+    run_crash_and_diagnostics_tests();
     vTaskDelay(pdMS_TO_TICKS(1));
     run_main_integration_tests();
     vTaskDelay(pdMS_TO_TICKS(1));

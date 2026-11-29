@@ -18,6 +18,7 @@ if(CONFIG_REFLOW_ENABLE_UNIT_TESTS)
         "../components/storage/test/test_storage.cpp"
         "../components/fsm/test/test_fsm.cpp"
         "../components/web/test/test_web.cpp"
+        "../components/debug/test/test_crash_and_diagnostics.cpp"
     )
 endif()
 
@@ -44,6 +45,7 @@ idf_component_register(
         safety
         fsm
         web
+        debug
         simulation
         unity
         nvs_flash

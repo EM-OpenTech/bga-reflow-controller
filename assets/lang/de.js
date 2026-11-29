@@ -15,6 +15,11 @@ window.LANG = {
     "nav.settings": "Einstellungen",
     "nav.tunepid": "Tune PID",
     "nav.backup": "Backup",
+    "nav.diagnostics": "Diagnose",
+    "nav.diagnostics_title": "Diagnose-Paket herunterladen (Logs & Coredump)",
+    "nav.diagnostics_confirm_title": "Diagnose herunterladen",
+    "nav.diagnostics_confirm_body": "Vollständiges Diagnose-Paket (Systemstatus, Einstellungen, CLI-Logs, Crash-Logs und ggf. Coredump) jetzt herunterladen?",
+    "nav.diagnostics_confirm_btn": "Herunterladen",
 
     // ── Status Log & Theme ──
     "status.offline": "OFFLINE",
