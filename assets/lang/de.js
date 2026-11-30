@@ -162,7 +162,7 @@ window.LANG = {
     "settings.lbl_default_profile": "Standardprofil beim Start",
     "settings.opt_no_default_profile": "— Nicht ausgewählt (Standard) —",
 
-    "settings.sg_limits": "Temperaturgrenzen, Filter & Kalibrierung",
+    "settings.sg_limits": "Sensoren & Signalfilter",
     "settings.lbl_max_top": "Max. Top-Temperatur (°C)",
     "settings.lbl_max_bottom": "Max. Bottom-Temperatur (°C)",
     "settings.lbl_ema_enabled": "EMA-Filter",
@@ -170,7 +170,7 @@ window.LANG = {
     "settings.lbl_cj_top_offset": "Top MAX31856 CJ-Offset (°C)",
     "settings.lbl_cj_bottom_offset": "Bottom MAX31856 CJ-Offset (°C)",
 
-    "settings.sg_safety": "Sicherheit & Fehlererkennung",
+    "settings.sg_safety": "Sicherheit & Temperaturgrenzen",
     "settings.lbl_safety_enabled": "Sicherheits-Watchdog (Übertemperatur- & Fehlerschutz)",
     "settings.opt_safety_enabled": "Aktiviert (Empfohlen)",
     "settings.opt_safety_disabled": "Deaktiviert (Nur für Testzwecke)",
@@ -182,18 +182,18 @@ window.LANG = {
     "settings.lbl_cooling_safe_temp": "Sichere Berührungstemperatur Kühlung (°C)",
     "settings.lbl_preheat_timeout": "Preheat-Done Haltezeit-Limit (Min., 0 = Aus)",
 
-    "settings.sg_timings": "Einpegel-Toleranzen & Lüfter-Nachlauf",
+    "settings.sg_timings": "Prozess-Timing & Kühlung",
     "settings.lbl_hold_low_tol": "Einpegeln: Negative Toleranz (°C)",
     "settings.lbl_hold_high_tol": "Einpegeln: Positive Toleranz (°C)",
     "settings.lbl_settle_time_s": "Einpegel-Zeitfenster (s)",
     "settings.lbl_fan_delay": "Lüfter-Startverzögerung (s)",
     "settings.lbl_fan_duration": "Min. Lüfter-Kühldauer (s, 0 = Aus)",
 
-    "settings.sg_ssr": "SSR Pulsweitenmodulation-Steuerung",
+    "settings.sg_ssr": "Heizungs-Ausgang & SSR-Modulation",
     "settings.lbl_burst_top": "Top-Heizung PWM-Fenster (ms)",
     "settings.lbl_burst_bottom": "Bottom-Heizung PWM-Fenster (ms)",
 
-    "settings.sg_pid": "PID-Bibliothek & Standardparameter",
+    "settings.sg_pid": "PID-Regelung & Interpolation",
     "settings.lbl_pid_lib_enabled": "PID-Bibliothek Interpolation",
     "settings.opt_pid_lib_enabled": "Aktiviert",
     "settings.opt_pid_lib_disabled": "Deaktiviert (Feste Kp, Ki, Kd)",

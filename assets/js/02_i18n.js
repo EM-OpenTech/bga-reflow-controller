@@ -110,7 +110,7 @@ const DEFAULT_STRINGS = {
     'settings.opt_safety_enabled': 'Enabled (Recommended)',
     'settings.opt_safety_disabled': 'Disabled (Testbench Only)',
     'settings.hint_safety_warning':
-        '⚠️ Use at your own risk: Disabling bypasses thermal overtemp, sensor fault, and stuck-SSR watchdogs. For test environments and experiments only!',
+        '⚠️ Use at your own risk: Disabling safety protection bypasses overtemperature, sensor fault, and stuck-SSR watchdogs. For test environments and experiments only!',
 
     'tunepid.no_points': 'No PID points defined. Click "+ Add PID Point" below.',
     'tunepid.delete_point_title': 'Delete Point',

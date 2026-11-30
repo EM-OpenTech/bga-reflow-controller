@@ -770,45 +770,15 @@
                         </div>
                     </details>
 
-                    <!-- 2. Temperature Limits, Filter & Calibration -->
+                    <!-- 2. Sensors & Signal Filter -->
                     <details class="sg">
                         <summary class="sg-header">
                             <span class="sg-chevron">▸</span>
                             <span data-lang="settings.sg_limits">
-                                Temperature Limits, Filter &amp; Calibration
+                                Sensors &amp; Signal Filter
                             </span>
                         </summary>
                         <div class="sg-body">
-                            <div class="form-group">
-                                <label for="set-max-top" data-lang="settings.lbl_max_top">
-                                    Max. Top Temperature (°C)
-                                </label>
-                                <input
-                                    type="number"
-                                    id="set-max-top"
-                                    name="setMaxTop"
-                                    step="0.1"
-                                    min="20"
-                                    max="300"
-                                    autocomplete="off"
-                                    autocorrect="off"
-                                />
-                            </div>
-                            <div class="form-group">
-                                <label for="set-max-bottom" data-lang="settings.lbl_max_bottom">
-                                    Max. Bottom Temperature (°C)
-                                </label>
-                                <input
-                                    type="number"
-                                    id="set-max-bottom"
-                                    name="setMaxBottom"
-                                    step="0.1"
-                                    min="20"
-                                    max="300"
-                                    autocomplete="off"
-                                    autocorrect="off"
-                                />
-                            </div>
                             <div class="form-group">
                                 <label for="set-ema-enabled" data-lang="settings.lbl_ema_enabled">
                                     EMA Filter
@@ -872,19 +842,27 @@
                         </div>
                     </details>
 
-                    <!-- 3. Safety & Fault Detection -->
+                    <!-- 3. Safety & Thermal Limits -->
                     <details class="sg">
                         <summary class="sg-header">
                             <span class="sg-chevron">▸</span>
-                            <span data-lang="settings.sg_safety">Safety &amp; Fault Detection</span>
+                            <span data-lang="settings.sg_safety">Safety &amp; Thermal Limits</span>
                         </summary>
                         <div class="sg-body">
-                            <div class="form-group form-group--full">
+                            <p
+                                class="form-group--full u-subtext-meta u-text-warning"
+                                data-lang="settings.hint_safety_warning"
+                            >
+                                ⚠️ Use at your own risk: Disabling safety protection bypasses
+                                overtemperature, sensor fault, and stuck-SSR watchdogs. For test
+                                environments and experiments only!
+                            </p>
+                            <div class="form-group">
                                 <label
                                     for="set-safety-enabled"
                                     data-lang="settings.lbl_safety_enabled"
                                 >
-                                    Safety Watchdog (Thermal &amp; Fault Protection)
+                                    Safety Fault Protection
                                 </label>
                                 <select id="set-safety-enabled" name="setSafetyEnabled">
                                     <option value="true" data-lang="settings.opt_safety_enabled">
@@ -894,14 +872,72 @@
                                         Disabled (Testbench Only)
                                     </option>
                                 </select>
-                                <p
-                                    class="u-subtext-meta u-text-warning u-mt-1"
-                                    data-lang="settings.hint_safety_warning"
+                            </div>
+                            <div class="form-group">
+                                <label for="set-max-top" data-lang="settings.lbl_max_top">
+                                    Max. Top Temperature (°C)
+                                </label>
+                                <input
+                                    type="number"
+                                    id="set-max-top"
+                                    name="setMaxTop"
+                                    step="0.1"
+                                    min="20"
+                                    max="300"
+                                    autocomplete="off"
+                                    autocorrect="off"
+                                />
+                            </div>
+                            <div class="form-group">
+                                <label for="set-max-bottom" data-lang="settings.lbl_max_bottom">
+                                    Max. Bottom Temperature (°C)
+                                </label>
+                                <input
+                                    type="number"
+                                    id="set-max-bottom"
+                                    name="setMaxBottom"
+                                    step="0.1"
+                                    min="20"
+                                    max="300"
+                                    autocomplete="off"
+                                    autocorrect="off"
+                                />
+                            </div>
+                            <div class="form-group">
+                                <label
+                                    for="set-cooling-safe-temp"
+                                    data-lang="settings.lbl_cooling_safe_temp"
                                 >
-                                    ⚠️ Use at your own risk: Disabling bypasses thermal overtemp,
-                                    sensor fault, and stuck-SSR watchdogs. For test environments and
-                                    experiments only!
-                                </p>
+                                    Cooling Min. Temp. (°C) - Safe To Touch -
+                                </label>
+                                <input
+                                    type="number"
+                                    id="set-cooling-safe-temp"
+                                    name="setCoolingSafeTemp"
+                                    step="0.1"
+                                    min="20.0"
+                                    max="100.0"
+                                    autocomplete="off"
+                                    autocorrect="off"
+                                />
+                            </div>
+                            <div class="form-group">
+                                <label
+                                    for="set-preheat-timeout"
+                                    data-lang="settings.lbl_preheat_timeout"
+                                >
+                                    Preheat Done Timeout (min, 0 = Off)
+                                </label>
+                                <input
+                                    type="number"
+                                    id="set-preheat-timeout"
+                                    name="setPreheatTimeout"
+                                    step="1"
+                                    min="0"
+                                    max="180"
+                                    autocomplete="off"
+                                    autocorrect="off"
+                                />
                             </div>
                             <div class="form-group">
                                 <label
@@ -972,51 +1008,15 @@
                                     autocorrect="off"
                                 />
                             </div>
-                            <div class="form-group">
-                                <label
-                                    for="set-cooling-safe-temp"
-                                    data-lang="settings.lbl_cooling_safe_temp"
-                                >
-                                    Cooling Min. Temp. (°C) - Safe To Touch -
-                                </label>
-                                <input
-                                    type="number"
-                                    id="set-cooling-safe-temp"
-                                    name="setCoolingSafeTemp"
-                                    step="0.1"
-                                    min="20.0"
-                                    max="100.0"
-                                    autocomplete="off"
-                                    autocorrect="off"
-                                />
-                            </div>
-                            <div class="form-group">
-                                <label
-                                    for="set-preheat-timeout"
-                                    data-lang="settings.lbl_preheat_timeout"
-                                >
-                                    Preheat Done Timeout (min, 0 = Off)
-                                </label>
-                                <input
-                                    type="number"
-                                    id="set-preheat-timeout"
-                                    name="setPreheatTimeout"
-                                    step="1"
-                                    min="0"
-                                    max="180"
-                                    autocomplete="off"
-                                    autocorrect="off"
-                                />
-                            </div>
                         </div>
                     </details>
 
-                    <!-- 4. Settling Tolerance & Fan Cooling Duration -->
+                    <!-- 4. Process Timing & Cooling -->
                     <details class="sg">
                         <summary class="sg-header">
                             <span class="sg-chevron">▸</span>
                             <span data-lang="settings.sg_timings">
-                                Settling Tolerance &amp; Fan Cooling Duration
+                                Process Timing &amp; Cooling
                             </span>
                         </summary>
                         <div class="sg-body">
@@ -1104,18 +1104,18 @@
                         </div>
                     </details>
 
-                    <!-- 5. SSR Burst-Fire Window / Time-Proportional Control -->
+                    <!-- 5. Heater Output & SSR Modulation -->
                     <details class="sg">
                         <summary class="sg-header">
                             <span class="sg-chevron">▸</span>
                             <span data-lang="settings.sg_ssr">
-                                SSR Burst-Fire Window / Time-Proportional Control
+                                Heater Output &amp; SSR Modulation
                             </span>
                         </summary>
                         <div class="sg-body">
                             <div class="form-group">
                                 <label for="set-burst-top" data-lang="settings.lbl_burst_top">
-                                    Top Heater Window (ms)
+                                    Top PWM Heater Window (ms)
                                 </label>
                                 <input
                                     type="number"
@@ -1130,7 +1130,7 @@
                             </div>
                             <div class="form-group">
                                 <label for="set-burst-bottom" data-lang="settings.lbl_burst_bottom">
-                                    Bottom Heater Window (ms)
+                                    Bottom PWM Heater Window (ms)
                                 </label>
                                 <input
                                     type="number"
@@ -1146,12 +1146,12 @@
                         </div>
                     </details>
 
-                    <!-- 6. PID-Library & Default Parameters -->
+                    <!-- 6. PID Control & Interpolation -->
                     <details class="sg">
                         <summary class="sg-header">
                             <span class="sg-chevron">▸</span>
                             <span data-lang="settings.sg_pid">
-                                PID-Library &amp; Default Parameters
+                                PID Control &amp; Interpolation
                             </span>
                         </summary>
                         <div class="sg-body">
@@ -1216,7 +1216,7 @@
                                     autocorrect="off"
                                 />
                             </div>
-                            <div class="form-group">
+                            <div class="form-group form-group--col2-start">
                                 <label for="set-bottom-kp" data-lang="settings.lbl_bottom_kp">
                                     Bottom Kp
                                 </label>

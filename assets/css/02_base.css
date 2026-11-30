@@ -192,6 +192,11 @@ body {
 .form-group--full {
     grid-column: 1 / -1;
 }
+@media (min-width: 64rem) {
+    .form-group--col2-start {
+        grid-column-start: 2;
+    }
+}
 
 /* ── Alert Banner (Dynamic Notice / Warning) ── */
 .alert-banner {

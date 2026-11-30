@@ -581,18 +581,19 @@ void MAX31856::clearFaultRegister() {
 
 uint32_t MAX31856::conversionTimeMs() const {
     // Based on MAX31856 datasheet Table 2 — First Conversion and 1-Shot Conversion Times.
-    // (Note: subsequent auto-mode conversions are faster; this function returns the FIRST/1-SHOT time.)
+    // This function returns the FIRST / 1-SHOT time (used for startup priming).
     //
-    // Formula: base_ms + (samples - 1) × per_sample_ms
-    // 50Hz filter: base = 169 ms, per additional sample = 40 ms
-    // 60Hz filter: base = 143 ms, per additional sample = 34 ms
+    // 1) First conversion / 1-Shot (CMODE = 0, 1SHOT = 1):
+    //    50Hz filter: base = 169 ms, per additional sample = 40 ms
+    //    60Hz filter: base = 143 ms, per additional sample = 33.33 ms
+    //    Known first-conversion values (50Hz):
+    //      SAMPLES_1: 169 ms | SAMPLES_2: 209 ms | SAMPLES_4: 289 ms | SAMPLES_8: 449 ms | SAMPLES_16: 769 ms
     //
-    // Known values (50Hz):
-    //   SAMPLES_1:  169 ms
-    //   SAMPLES_2:  209 ms
-    //   SAMPLES_4:  289 ms
-    //   SAMPLES_8:  449 ms
-    //   SAMPLES_16: 769 ms
+    // 2) Subsequent Auto-Mode conversions (CMODE = 1, 1SHOT = 0):
+    //    - CMODE = 1: Automatic continuous conversion mode (IC updates registers continuously without re-triggering)
+    //    - 1SHOT = 0: Manual single-shot trigger disabled
+    //    50Hz filter: base = 100 ms (nominal), per additional sample = 20 ms (SAMPLES_4 ≈ 160 ms < 200 ms PID loop)
+    //    60Hz filter: base = 100 ms (nominal), per additional sample = 16.67 ms (SAMPLES_4 ≈ 150 ms)
     return detail::calculateConversionTimeMs(_config.filter, _config.averaging);
 }
 

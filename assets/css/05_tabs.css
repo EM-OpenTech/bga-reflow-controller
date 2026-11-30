@@ -104,7 +104,8 @@ details.sg[open] {
 .sg-chevron {
     display: inline-block;
     transition: transform 0.2s ease;
-    font-size: 0.75rem;
+    font-size: 1.35rem;
+    line-height: 1.3;
     color: var(--accent);
 }
 
@@ -114,7 +115,7 @@ details[open] .sg-chevron {
 
 .sg-body {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 15.0rem), 1fr));
     gap: clamp(0.6rem, 1.2vw, 1rem);
     padding: clamp(0.85rem, 1.5vh, 1.25rem) clamp(0.85rem, 1.5vw, 1.25rem);
     border-top: 1px solid var(--surface-1-border);
