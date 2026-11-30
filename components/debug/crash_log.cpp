@@ -79,11 +79,17 @@ constexpr uint32_t CRASH_LOG_MAGIC = 0xC4A51063U; // Magic identifier: "CRASHLOG
 // ============================================================================
 
 struct CrashLogRing {
+    // Deliberately uninitialized: placed in .noinit (CRASH_LOG_NOINIT) to survive panics/resets.
+    // cppcheck-suppress uninitMemberVarNoCtor
     uint32_t magic;
+    // cppcheck-suppress uninitMemberVarNoCtor
     uint32_t head;
+    // cppcheck-suppress uninitMemberVarNoCtor
     uint32_t totalWritten;
+    // cppcheck-suppress uninitMemberVarNoCtor
     uint32_t lineCount;
     debug::HealthSnapshot health;
+    // cppcheck-suppress uninitMemberVarNoCtor
     char buffer[debug::CRASH_LOG_BUFFER_CAPACITY];
 };
 

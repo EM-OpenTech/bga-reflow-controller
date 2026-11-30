@@ -32,6 +32,7 @@
 #include "driver/gpio.h"
 #include "driver/spi_master.h"
 #include "esp_timer.h"
+#include "filter/filter_chain.hpp"
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -180,9 +181,12 @@ struct MAX31856Config {
     float cjHighFaultTemp = DEFAULT_CJ_HIGH_FAULT_TEMP; ///< High cold-junction fault threshold (°C)
     float cjLowFaultTemp = DEFAULT_CJ_LOW_FAULT_TEMP;   ///< Low cold-junction fault threshold (°C)
     float cjOffset = 0.0f;                              ///< Cold junction calibration offset (-8.0°C to +7.9375°C)
+    float tcOffset = 0.0f;              ///< Thermocouple software calibration offset (-20.0°C to +20.0°C)
 
-    bool emaFilterEnabled = true;                       ///< Enable software EMA smoothing filter
-    float emaAlpha = DEFAULT_EMA_ALPHA;                 ///< EMA alpha smoothing factor [0.0..1.0]
+    bool medianFilterEnabled = false;   ///< Enable software median spike filter
+    uint8_t medianWindowSize = 3;       ///< Median window size (3 or 5 samples)
+    bool emaFilterEnabled = true;       ///< Enable software EMA smoothing filter
+    float emaAlpha = DEFAULT_EMA_ALPHA; ///< EMA alpha smoothing factor [0.0..1.0]
     uint8_t faultStreakLimit = DEFAULT_FAULT_STREAK_THRESHOLD; ///< Consecutive fault reads before declaring error
 };
 
@@ -446,8 +450,7 @@ private:
     gpio_num_t _csPin;                        ///< Dedicated Chip Select GPIO pin
     spi_device_handle_t _spiHandle = nullptr; ///< ESP-IDF SPI device handle
     MAX31856Config _config;                   ///< Active sensor configuration
-    float _filteredTemp = 25.0f;              ///< Running exponential moving average temperature (°C)
-    bool _filterInit = false;                 ///< Initialization flag for EMA filter seed
+    filter::FilterChain _filterChain{};       ///< Modular signal conditioning chain (+TC Offset -> Median -> EMA)
     uint8_t _faultStreak = 0;                 ///< Consecutive fault counter for noise suppression
     bool _faultLogged = false;                ///< Flag ensuring persistent fault is logged only once
     bool _porFaultLogged = false;             ///< Flag ensuring persistent POR / bus failure is logged only once
@@ -490,12 +493,9 @@ private:
     bool processFaultStreak(uint8_t rawFault);
 
     /**
-     * @brief Update the running Exponential Moving Average (EMA) temperature filter.
-     * @param rawTemp Unfiltered thermocouple temperature in °C.
-     * @param rawFault Raw fault byte (used to prevent seeding from a faulted 0°C reading).
-     * @return Filtered temperature in °C.
+     * @brief Synchronize FilterChain parameters from active _config.
      */
-    float updateEmaFilter(float rawTemp, uint8_t rawFault);
+    void syncFilterChain();
 
     /**
      * @brief Check whether a raw temperature value is within physically sane boundaries.

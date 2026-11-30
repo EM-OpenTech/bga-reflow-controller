@@ -107,6 +107,10 @@ inline constexpr uint8_t MIN_FAULT_STREAK = 1;  ///< Min consecutive fault strea
 inline constexpr uint8_t MAX_FAULT_STREAK = 20; ///< Max consecutive fault streak count
 inline constexpr float MIN_CJ_OFFSET = -8.0f;   ///< Min cold-junction offset (°C, MAX31856 CJTO hardware limit)
 inline constexpr float MAX_CJ_OFFSET = 7.9f;    ///< Max cold-junction offset (°C, MAX31856 CJTO hardware limit)
+inline constexpr float MIN_TC_OFFSET = -20.0f;  ///< Min thermocouple calibration offset (°C)
+inline constexpr float MAX_TC_OFFSET = 20.0f;   ///< Max thermocouple calibration offset (°C)
+inline constexpr uint8_t MIN_MEDIAN_WINDOW = 3; ///< Min median filter window size (samples)
+inline constexpr uint8_t MAX_MEDIAN_WINDOW = 5; ///< Max median filter window size (samples)
 
 // SSR Burst-Fire Windows (ms)
 inline constexpr uint32_t MIN_BURST_WINDOW_MS = 500;   ///< Min SSR burst window (ms)
@@ -303,16 +307,24 @@ struct MachineSettings {
     uint32_t fanCoolingDurationS = 0; ///< Fan runtime during cooling (seconds)
 
     // ========================================================================
-    // SENSOR CONFIGURATION (MAX31856)
-    // Consumed by: sensor::MAX31856Config
+    // SENSOR CONFIGURATION (MAX31856) & FILTERS
+    // Consumed by: sensor::MAX31856Config & filter::FilterChain
     // ========================================================================
-    bool emaFilterEnabled = true; ///< Enable exponential moving average filter
-    float emaAlpha = 0.3f;        ///< EMA smoothing factor (0.01 – 1.0)
-    uint8_t faultStreakLimit = 3; ///< Consecutive fault reads before sensor error
+    bool medianFilterEnabled = false; ///< Enable spike-rejection median filter
+    uint8_t medianWindowSize = 3;     ///< Median filter window size (3 or 5 samples)
+    bool emaFilterEnabled = true;     ///< Enable exponential moving average filter
+    float emaAlpha = 0.3f;            ///< EMA smoothing factor (0.01 – 1.0)
+    uint8_t faultStreakLimit = 3;     ///< Consecutive fault reads before sensor error
 
-    // Cold Junction Calibration Offsets
+    // Thermocouple Types (MAX31856 CR1: 1=E, 2=J, 3=K, 4=N, 7=T)
+    uint8_t topTcType = 3;    ///< Top thermocouple type (default 3 = Type K)
+    uint8_t bottomTcType = 3; ///< Bottom thermocouple type (default 3 = Type K)
+
+    // Cold Junction & Thermocouple Calibration Offsets
     float topCjOffset = 0.0f;    ///< Top MAX31856 CJTO calibration offset (°C)
     float bottomCjOffset = 0.0f; ///< Bottom MAX31856 CJTO calibration offset (°C)
+    float topTcOffset = 0.0f;    ///< Top thermocouple calibration offset (°C, ±20.0)
+    float bottomTcOffset = 0.0f; ///< Bottom thermocouple calibration offset (°C, ±20.0)
 
     // ========================================================================
     // SSR BURST-FIRE WINDOWS

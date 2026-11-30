@@ -137,10 +137,14 @@ const VALIDATION_LIMITS = {
     MAX_BURST_WINDOW_MS: 4000,
     MIN_EMA_ALPHA: 0.01,
     MAX_EMA_ALPHA: 1.0,
+    MIN_MEDIAN_WINDOW: 3,
+    MAX_MEDIAN_WINDOW: 5,
     MIN_FAULT_STREAK: 1,
     MAX_FAULT_STREAK: 20,
     MIN_CJ_OFFSET: -8.0,
     MAX_CJ_OFFSET: 7.9,
+    MIN_TC_OFFSET: -20.0,
+    MAX_TC_OFFSET: 20.0,
     MIN_PID_KP: 0.0,
     MAX_PID_KP: 100.0,
     MIN_PID_KI: 0.0,
@@ -4537,6 +4541,14 @@ async function loadSettingsFromController() {
         // Temperature Limits & Calibration
         if ($('set-max-top')) $('set-max-top').value = Format.temp(data.maxTempTop ?? 250);
         if ($('set-max-bottom')) $('set-max-bottom').value = Format.temp(data.maxTempBottom ?? 250);
+        if ($('set-top-tc-type'))
+            $('set-top-tc-type').value = String(data.topTcType ?? 3);
+        if ($('set-bottom-tc-type'))
+            $('set-bottom-tc-type').value = String(data.bottomTcType ?? 3);
+        if ($('set-median-enabled'))
+            $('set-median-enabled').value = data.medianFilterEnabled ? 'true' : 'false';
+        if ($('set-median-window'))
+            $('set-median-window').value = String(data.medianWindowSize ?? 3);
         if ($('set-ema-enabled'))
             $('set-ema-enabled').value = data.emaFilterEnabled ? 'true' : 'false';
         if ($('set-filter-alpha')) $('set-filter-alpha').value = Format.alpha(data.emaAlpha ?? 0.3);
@@ -4544,6 +4556,10 @@ async function loadSettingsFromController() {
             $('set-cj-top-offset').value = Format.temp(data.topCjOffset ?? 0.0);
         if ($('set-cj-bottom-offset'))
             $('set-cj-bottom-offset').value = Format.temp(data.bottomCjOffset ?? 0.0);
+        if ($('set-tc-top-offset'))
+            $('set-tc-top-offset').value = Format.temp(data.topTcOffset ?? 0.0);
+        if ($('set-tc-bottom-offset'))
+            $('set-tc-bottom-offset').value = Format.temp(data.bottomTcOffset ?? 0.0);
 
         // Safety & Watchdogs
         if ($('set-safety-enabled'))
@@ -4664,11 +4680,17 @@ async function saveSettingsToController() {
             fanCoolingDelayS: Format.parseInt($('set-fan-delay')?.value, 0),
             fanCoolingDurationS: Format.parseInt($('set-fan-duration')?.value, 60),
 
+            topTcType: Format.parseInt($('set-top-tc-type')?.value, 3),
+            bottomTcType: Format.parseInt($('set-bottom-tc-type')?.value, 3),
+            medianFilterEnabled: $('set-median-enabled')?.value === 'true',
+            medianWindowSize: Format.parseInt($('set-median-window')?.value, 3),
             emaFilterEnabled: $('set-ema-enabled')?.value === 'true',
             emaAlpha: Format.parseFloat($('set-filter-alpha')?.value, 0.3),
             faultStreakLimit: 3,
             topCjOffset: Format.parseFloat($('set-cj-top-offset')?.value, 0.0),
             bottomCjOffset: Format.parseFloat($('set-cj-bottom-offset')?.value, 0.0),
+            topTcOffset: Format.parseFloat($('set-tc-top-offset')?.value, 0.0),
+            bottomTcOffset: Format.parseFloat($('set-tc-bottom-offset')?.value, 0.0),
 
             topBurstWindowMs: Format.parseInt($('set-burst-top')?.value, 1000),
             bottomBurstWindowMs: Format.parseInt($('set-burst-bottom')?.value, 1000),
@@ -5032,6 +5054,8 @@ function validateSettingsPayload(data) {
     const alpha = data.emaAlpha;
     const topCj = data.topCjOffset;
     const botCj = data.bottomCjOffset;
+    const topTc = data.topTcOffset;
+    const botTc = data.bottomTcOffset;
 
     function checkRange(val, min, max, fieldId, key, fallback, vars) {
         if (val !== undefined && (!Number.isFinite(val) || val < min || val > max)) {
@@ -5059,6 +5083,8 @@ function validateSettingsPayload(data) {
         checkRange(alpha, 0.01, 1.0, 'set-filter-alpha', 'val.alpha_range', `EMA Filter Alpha must be between 0.01 and 1.0 (Entered: ${Format.alpha(alpha)}).`, { min: '0.01', max: '1.0', val: Format.alpha(alpha) }),
         checkRange(topCj, VALIDATION_LIMITS.MIN_CJ_OFFSET, VALIDATION_LIMITS.MAX_CJ_OFFSET, 'set-cj-top-offset', 'val.cj_offset_range', `Top CJ Offset must be between ${Format.temp(VALIDATION_LIMITS.MIN_CJ_OFFSET)}°C and +${Format.temp(VALIDATION_LIMITS.MAX_CJ_OFFSET)}°C (Entered: ${Format.temp(topCj)}°C).`, { min: Format.temp(VALIDATION_LIMITS.MIN_CJ_OFFSET), max: '+' + Format.temp(VALIDATION_LIMITS.MAX_CJ_OFFSET), val: Format.temp(topCj) }),
         checkRange(botCj, VALIDATION_LIMITS.MIN_CJ_OFFSET, VALIDATION_LIMITS.MAX_CJ_OFFSET, 'set-cj-bottom-offset', 'val.cj_offset_range', `Bottom CJ Offset must be between ${Format.temp(VALIDATION_LIMITS.MIN_CJ_OFFSET)}°C and +${Format.temp(VALIDATION_LIMITS.MAX_CJ_OFFSET)}°C (Entered: ${Format.temp(botCj)}°C).`, { min: Format.temp(VALIDATION_LIMITS.MIN_CJ_OFFSET), max: '+' + Format.temp(VALIDATION_LIMITS.MAX_CJ_OFFSET), val: Format.temp(botCj) }),
+        checkRange(topTc, VALIDATION_LIMITS.MIN_TC_OFFSET, VALIDATION_LIMITS.MAX_TC_OFFSET, 'set-tc-top-offset', 'val.tc_offset_range', `Top TC Offset must be between ${Format.temp(VALIDATION_LIMITS.MIN_TC_OFFSET)}°C and +${Format.temp(VALIDATION_LIMITS.MAX_TC_OFFSET)}°C (Entered: ${Format.temp(topTc)}°C).`, { min: Format.temp(VALIDATION_LIMITS.MIN_TC_OFFSET), max: '+' + Format.temp(VALIDATION_LIMITS.MAX_TC_OFFSET), val: Format.temp(topTc) }),
+        checkRange(botTc, VALIDATION_LIMITS.MIN_TC_OFFSET, VALIDATION_LIMITS.MAX_TC_OFFSET, 'set-tc-bottom-offset', 'val.tc_offset_range', `Bottom TC Offset must be between ${Format.temp(VALIDATION_LIMITS.MIN_TC_OFFSET)}°C and +${Format.temp(VALIDATION_LIMITS.MAX_TC_OFFSET)}°C (Entered: ${Format.temp(botTc)}°C).`, { min: Format.temp(VALIDATION_LIMITS.MIN_TC_OFFSET), max: '+' + Format.temp(VALIDATION_LIMITS.MAX_TC_OFFSET), val: Format.temp(botTc) }),
         checkRange(data.topKp, VALIDATION_LIMITS.MIN_PID_KP, VALIDATION_LIMITS.MAX_PID_KP, 'set-top-kp', 'val.pid_kp_out_of_range', `Top PID Kp (${Format.kp(data.topKp)}) is out of bounds (0.00–100.00).`, { heater: 'Top', step: 1, val: Format.kp(data.topKp), min: '0.00', max: '100.00' }),
         checkRange(data.topKi, VALIDATION_LIMITS.MIN_PID_KI, VALIDATION_LIMITS.MAX_PID_KI, 'set-top-ki', 'val.pid_ki_out_of_range', `Top PID Ki (${Format.ki(data.topKi)}) is out of bounds (0.000–10.000).`, { heater: 'Top', step: 1, val: Format.ki(data.topKi), min: '0.000', max: '10.000' }),
         checkRange(data.topKd, VALIDATION_LIMITS.MIN_PID_KD, VALIDATION_LIMITS.MAX_PID_KD, 'set-top-kd', 'val.pid_kd_out_of_range', `Top PID Kd (${Format.kd(data.topKd)}) is out of bounds (0.00–100.00).`, { heater: 'Top', step: 1, val: Format.kd(data.topKd), min: '0.00', max: '100.00' }),

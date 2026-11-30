@@ -249,12 +249,18 @@ bool JsonSerializer::serializeSettings(const config::MachineSettings& settings, 
     cJSON_AddNumberToObject(root.get(), "fanCoolingDelayS", settings.fanCoolingDelayS);
     cJSON_AddNumberToObject(root.get(), "fanCoolingDurationS", settings.fanCoolingDurationS);
 
-    // Sensor Configuration (MAX31856)
+    // Sensor Configuration (MAX31856) & Filters
+    addBool(root.get(), "medianFilterEnabled", settings.medianFilterEnabled);
+    cJSON_AddNumberToObject(root.get(), "medianWindowSize", settings.medianWindowSize);
     addBool(root.get(), "emaFilterEnabled", settings.emaFilterEnabled);
     cJSON_AddNumberToObject(root.get(), "emaAlpha", round3(settings.emaAlpha));
     cJSON_AddNumberToObject(root.get(), "faultStreakLimit", settings.faultStreakLimit);
+    cJSON_AddNumberToObject(root.get(), "topTcType", settings.topTcType);
+    cJSON_AddNumberToObject(root.get(), "bottomTcType", settings.bottomTcType);
     cJSON_AddNumberToObject(root.get(), "topCjOffset", round1(settings.topCjOffset));
     cJSON_AddNumberToObject(root.get(), "bottomCjOffset", round1(settings.bottomCjOffset));
+    cJSON_AddNumberToObject(root.get(), "topTcOffset", round1(settings.topTcOffset));
+    cJSON_AddNumberToObject(root.get(), "bottomTcOffset", round1(settings.bottomTcOffset));
 
     // SSR BurstFire Windows
     cJSON_AddNumberToObject(root.get(), "topBurstWindowMs", settings.topBurstWindowMs);
@@ -329,12 +335,19 @@ bool JsonSerializer::deserializeSettings(const std::string& json, config::Machin
     outSettings.fanCoolingDelayS = getUint(root.get(), "fanCoolingDelayS", outSettings.fanCoolingDelayS);
     outSettings.fanCoolingDurationS = getUint(root.get(), "fanCoolingDurationS", outSettings.fanCoolingDurationS);
 
+    outSettings.medianFilterEnabled = getBool(root.get(), "medianFilterEnabled", outSettings.medianFilterEnabled);
+    outSettings.medianWindowSize =
+        static_cast<uint8_t>(getUint(root.get(), "medianWindowSize", outSettings.medianWindowSize));
     outSettings.emaFilterEnabled = getBool(root.get(), "emaFilterEnabled", outSettings.emaFilterEnabled);
     outSettings.emaAlpha = getFloat3(root.get(), "emaAlpha", outSettings.emaAlpha);
     outSettings.faultStreakLimit =
         static_cast<uint8_t>(getUint(root.get(), "faultStreakLimit", outSettings.faultStreakLimit));
+    outSettings.topTcType = static_cast<uint8_t>(getUint(root.get(), "topTcType", outSettings.topTcType));
+    outSettings.bottomTcType = static_cast<uint8_t>(getUint(root.get(), "bottomTcType", outSettings.bottomTcType));
     outSettings.topCjOffset = getFloat1(root.get(), "topCjOffset", outSettings.topCjOffset);
     outSettings.bottomCjOffset = getFloat1(root.get(), "bottomCjOffset", outSettings.bottomCjOffset);
+    outSettings.topTcOffset = getFloat1(root.get(), "topTcOffset", outSettings.topTcOffset);
+    outSettings.bottomTcOffset = getFloat1(root.get(), "bottomTcOffset", outSettings.bottomTcOffset);
 
     outSettings.topBurstWindowMs = getUint(root.get(), "topBurstWindowMs", outSettings.topBurstWindowMs);
     outSettings.bottomBurstWindowMs = getUint(root.get(), "bottomBurstWindowMs", outSettings.bottomBurstWindowMs);

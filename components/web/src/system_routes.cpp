@@ -165,10 +165,14 @@ void buildLimitsAndResolutions(cJSON* root) {
     cJSON_AddNumberToObject(limits, "MAX_FAN_DURATION_S", config::Limits::MAX_FAN_DURATION_S);
     cJSON_AddNumberToObject(limits, "MIN_EMA_ALPHA", ApiContext::round3(config::Limits::MIN_EMA_ALPHA));
     cJSON_AddNumberToObject(limits, "MAX_EMA_ALPHA", ApiContext::round3(config::Limits::MAX_EMA_ALPHA));
+    cJSON_AddNumberToObject(limits, "MIN_MEDIAN_WINDOW", config::Limits::MIN_MEDIAN_WINDOW);
+    cJSON_AddNumberToObject(limits, "MAX_MEDIAN_WINDOW", config::Limits::MAX_MEDIAN_WINDOW);
     cJSON_AddNumberToObject(limits, "MIN_FAULT_STREAK", config::Limits::MIN_FAULT_STREAK);
     cJSON_AddNumberToObject(limits, "MAX_FAULT_STREAK", config::Limits::MAX_FAULT_STREAK);
     cJSON_AddNumberToObject(limits, "MIN_CJ_OFFSET", ApiContext::round1(config::Limits::MIN_CJ_OFFSET));
     cJSON_AddNumberToObject(limits, "MAX_CJ_OFFSET", ApiContext::round1(config::Limits::MAX_CJ_OFFSET));
+    cJSON_AddNumberToObject(limits, "MIN_TC_OFFSET", ApiContext::round1(config::Limits::MIN_TC_OFFSET));
+    cJSON_AddNumberToObject(limits, "MAX_TC_OFFSET", ApiContext::round1(config::Limits::MAX_TC_OFFSET));
     cJSON_AddNumberToObject(limits, "MIN_BURST_WINDOW_MS", config::Limits::MIN_BURST_WINDOW_MS);
     cJSON_AddNumberToObject(limits, "MAX_BURST_WINDOW_MS", config::Limits::MAX_BURST_WINDOW_MS);
     cJSON_AddNumberToObject(limits, "MIN_PID_KP", ApiContext::round2(config::Limits::MIN_PID_KP));
@@ -273,11 +277,17 @@ void parseSettingsFromRoot(const cJSON* root, config::MachineSettings& settings)
     parseUint32("fanCoolingDelayS", settings.fanCoolingDelayS);
     parseUint32("fanCoolingDurationS", settings.fanCoolingDurationS);
 
+    parseBool("medianFilterEnabled", settings.medianFilterEnabled);
+    parseUint8("medianWindowSize", settings.medianWindowSize);
     parseBool("emaFilterEnabled", settings.emaFilterEnabled);
     parseFloat("emaAlpha", settings.emaAlpha, ApiContext::round3);
     parseUint8("faultStreakLimit", settings.faultStreakLimit);
+    parseUint8("topTcType", settings.topTcType);
+    parseUint8("bottomTcType", settings.bottomTcType);
     parseFloat("topCjOffset", settings.topCjOffset, ApiContext::round1);
     parseFloat("bottomCjOffset", settings.bottomCjOffset, ApiContext::round1);
+    parseFloat("topTcOffset", settings.topTcOffset, ApiContext::round1);
+    parseFloat("bottomTcOffset", settings.bottomTcOffset, ApiContext::round1);
 
     parseUint32("topBurstWindowMs", settings.topBurstWindowMs);
     parseUint32("bottomBurstWindowMs", settings.bottomBurstWindowMs);

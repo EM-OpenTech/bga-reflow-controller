@@ -70,7 +70,7 @@ namespace sensor {
 // ============================================================================
 
 MAX31856::MAX31856(spi_host_device_t spiHost, gpio_num_t csPin, const MAX31856Config& config)
-    : _spiHost(spiHost), _csPin(csPin), _config(config) {}
+    : _spiHost(spiHost), _csPin(csPin), _config(config), _filterChain{} {}
 
 MAX31856::~MAX31856() {
     if (_spiHandle != nullptr) {
@@ -121,6 +121,8 @@ bool MAX31856::begin(bool skipPriming) {
     _porFaultLogged = false;
     _faultLogged = false;
     _faultStreak = 0;
+    syncFilterChain();
+    _filterChain.reset();
     for (int attempt = 1; attempt <= kMaxInitRetries; ++attempt) {
         initOk = initHardware();
         if (initOk) {
@@ -283,6 +285,7 @@ bool MAX31856::initHardware(bool verbose) {
 bool MAX31856::applyConfig(const MAX31856Config& config) {
     if (_spiHandle == nullptr) {
         _config = config;
+        syncFilterChain();
         return false;
     }
 
@@ -297,10 +300,18 @@ bool MAX31856::applyConfig(const MAX31856Config& config) {
     }
 
     // 2. Update software filter & fault parameters in RAM (no SPI traffic)
+    if (std::isfinite(config.tcOffset)) {
+        _config.tcOffset = config.tcOffset;
+    }
+    _config.medianFilterEnabled = config.medianFilterEnabled;
+    if (config.medianWindowSize == 3U || config.medianWindowSize == 5U) {
+        _config.medianWindowSize = config.medianWindowSize;
+    }
     _config.emaFilterEnabled = config.emaFilterEnabled;
     if (std::isfinite(config.emaAlpha) && config.emaAlpha >= 0.0f && config.emaAlpha <= 1.0f) {
         _config.emaAlpha = config.emaAlpha;
     }
+    syncFilterChain();
     // Reset the fault streak counter whenever the limit threshold changes.
     // Without this, an existing streak accumulated under the old limit could
     // immediately exceed a newly lowered limit and falsely declare a fault.
@@ -438,10 +449,10 @@ SensorReading MAX31856::read() {
         return localReading;
     }
 
-    // 6. Valid sensor reading: compute cold junction and apply EMA filter
+    // 6. Valid sensor reading: compute cold junction and apply FilterChain (+TC Offset -> Median -> EMA)
     localReading.rawTemperature = rawTemp;
     localReading.coldJunction = detail::decodeColdJunctionTemp(burstBuf[REG_CJTH], burstBuf[REG_CJTL]);
-    localReading.temperature = updateEmaFilter(rawTemp, rawFault);
+    localReading.temperature = _filterChain.apply(rawTemp, rawFault == 0);
     localReading.isValid = true;
 
     return localReading;
@@ -458,7 +469,7 @@ bool MAX31856::isPorCondition(uint8_t rCr0, uint8_t rMask) const {
 }
 
 void MAX31856::handlePorRecovery(uint8_t rCr0, uint8_t rMask) {
-    _filterInit = false; // Reset EMA filter seed so stale 0°C is not smoothed
+    _filterChain.reset(); // Reset FilterChain state so stale 0°C is not smoothed
 
     if (!_porFaultLogged) {
         _porFaultLogged = true;
@@ -516,28 +527,12 @@ bool MAX31856::isTemperatureSane(float temp) {
     return std::isfinite(temp) && (temp >= -100.0f) && (temp <= 1850.0f);
 }
 
-float MAX31856::updateEmaFilter(float rawTemp, uint8_t rawFault) {
-    if (!std::isfinite(rawTemp)) {
-        return _filteredTemp;
-    }
-    if (!_config.emaFilterEnabled) {
-        _filteredTemp = rawTemp;
-        return rawTemp;
-    }
-
-    // Guard: seed the filter ONLY from a clean (fault-free) read.
-    // If the first read has a fault (rawFault != 0), rawTemp may be 0°C (open circuit default),
-    // which would corrupt the filter baseline and cause a slow convergence artifact after startup.
-    if (!_filterInit) {
-        if (rawFault == 0) {
-            _filteredTemp = rawTemp;
-            _filterInit = true;
-        }
-        return rawTemp;
-    }
-
-    _filteredTemp = (_config.emaAlpha * rawTemp) + ((1.0f - _config.emaAlpha) * _filteredTemp);
-    return _filteredTemp;
+void MAX31856::syncFilterChain() {
+    _filterChain.setTcOffset(_config.tcOffset);
+    _filterChain.setMedianEnabled(_config.medianFilterEnabled);
+    _filterChain.setMedianWindowSize(_config.medianWindowSize);
+    _filterChain.setEmaEnabled(_config.emaFilterEnabled);
+    _filterChain.setEmaAlpha(_config.emaAlpha);
 }
 
 void MAX31856::parseFaultRegister(uint8_t rawFault, FaultFlags& flags) {
@@ -553,11 +548,7 @@ void MAX31856::parseFaultRegister(uint8_t rawFault, FaultFlags& flags) {
 }
 
 void MAX31856::resetFilter(float initialTemp) {
-    if (!std::isfinite(initialTemp)) {
-        initialTemp = 25.0f;
-    }
-    _filteredTemp = initialTemp;
-    _filterInit = true;
+    _filterChain.reset(initialTemp);
 }
 
 bool MAX31856::triggerOneShot() {

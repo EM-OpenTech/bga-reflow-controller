@@ -4,7 +4,7 @@
 idf_component_register(
     SRCS "max31856.cpp"
     INCLUDE_DIRS "include"
-    REQUIRES freertos driver esp_driver_spi esp_driver_gpio esp_timer
+    REQUIRES freertos driver esp_driver_spi esp_driver_gpio esp_timer filter
     PRIV_REQUIRES log
 )
 

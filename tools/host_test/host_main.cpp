@@ -17,6 +17,7 @@ extern void run_pid_tests();
 extern void run_autotuner_tests();
 extern void run_fsm_tests();
 extern void run_simulation_tests();
+extern void run_filter_tests();
 extern void run_sensor_tests();
 extern void run_input_tests();
 extern void run_storage_tests();
@@ -75,8 +76,11 @@ int main() {
     printf("\n--> [6/12] Running Reflow FSM & StepRunner Tests...\n");
     run_fsm_tests();
 
-    printf("\n--> [7/12] Running Thermal Simulator Tests...\n");
+    printf("\n--> [7/13] Running Thermal Simulator Tests...\n");
     run_simulation_tests();
+
+    printf("\n--> [8/14] Running FilterChain & Calibration Tests...\n");
+    run_filter_tests();
 
     printf("\n--> [8/12] Running MAX31856 Sensor Tests...\n");
     run_sensor_tests();

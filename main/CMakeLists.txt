@@ -13,6 +13,7 @@ if(CONFIG_REFLOW_ENABLE_UNIT_TESTS)
         "../components/pid/test/test_pid.cpp"
         "../components/pid/test/test_autotuner.cpp"
         "../components/safety/test/test_safety.cpp"
+        "../components/filter/test/test_filter.cpp"
         "../components/sensor/test/test_sensor.cpp"
         "../components/input/test/test_input.cpp"
         "../components/storage/test/test_storage.cpp"
@@ -40,6 +41,7 @@ idf_component_register(
         storage
         output
         input
+        filter
         sensor
         pid
         safety

@@ -298,10 +298,29 @@ ValidationResult MachineSettings::validate() const {
         FloatRangeRule{.val = bottomCjOffset,
                        .min = Limits::MIN_CJ_OFFSET,
                        .max = Limits::MAX_CJ_OFFSET,
-                       .errorMsg = "Bottom cold-junction offset out of range (-8.0..+7.9°C)"}};
+                       .errorMsg = "Bottom cold-junction offset out of range (-8.0..+7.9°C)"},
+        FloatRangeRule{.val = topTcOffset,
+                       .min = Limits::MIN_TC_OFFSET,
+                       .max = Limits::MAX_TC_OFFSET,
+                       .errorMsg = "Top thermocouple offset out of range (-20.0..+20.0°C)"},
+        FloatRangeRule{.val = bottomTcOffset,
+                       .min = Limits::MIN_TC_OFFSET,
+                       .max = Limits::MAX_TC_OFFSET,
+                       .errorMsg = "Bottom thermocouple offset out of range (-20.0..+20.0°C)"}};
 
     if (!checkFloatRules(coreFloatRules, res)) {
         return res;
+    }
+
+    if (medianWindowSize != 3U && medianWindowSize != 5U) {
+        return {.valid = false, .errorMessage = "Median filter window size must be 3 or 5"};
+    }
+
+    auto isSupportedBgaTcType = [](uint8_t tcType) {
+        return tcType == 1U || tcType == 2U || tcType == 3U || tcType == 4U || tcType == 7U;
+    };
+    if (!isSupportedBgaTcType(topTcType) || !isSupportedBgaTcType(bottomTcType)) {
+        return {.valid = false, .errorMessage = "Thermocouple type must be E (1), J (2), K (3), N (4), or T (7)"};
     }
 
     // Min temperature cross-boundary checks (must not exceed max temp)

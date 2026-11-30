@@ -105,17 +105,40 @@ safety::SafetyConfig makeSafetyConfig(const config::MachineSettings& settings) {
     return cfg;
 }
 
-sensor::MAX31856Config makeSensorConfig(float cjOffset, const config::MachineSettings& settings) {
+sensor::MAX31856Config makeSensorConfig(float cjOffset, float tcOffset, uint8_t tcType,
+                                        const config::MachineSettings& settings) {
     sensor::MAX31856Config cfg;
+    cfg.tcType = static_cast<sensor::ThermocoupleType>(tcType);
     cfg.cjOffset = cjOffset;
+    cfg.tcOffset = tcOffset;
+    cfg.medianFilterEnabled = settings.medianFilterEnabled;
+    cfg.medianWindowSize = settings.medianWindowSize;
     cfg.emaFilterEnabled = settings.emaFilterEnabled;
     cfg.emaAlpha = settings.emaAlpha;
     cfg.faultStreakLimit = settings.faultStreakLimit;
     return cfg;
 }
 
-void logPostReport(const PostReport& report, size_t fsTotal, uint8_t topFaultByte, uint8_t botFaultByte, bool ssrTop,
-                   bool ssrBot, bool inhibited, int64_t durationMs) {
+char tcTypeLabel(uint8_t tcType) {
+    switch (tcType) {
+    case 1U:
+        return 'E';
+    case 2U:
+        return 'J';
+    case 3U:
+        return 'K';
+    case 4U:
+        return 'N';
+    case 7U:
+        return 'T';
+    default:
+        return '?';
+    }
+}
+
+void logPostReport(const PostReport& report, const config::MachineSettings& settings, size_t fsTotal,
+                   uint8_t topFaultByte, uint8_t botFaultByte, bool ssrTop, bool ssrBot, bool inhibited,
+                   int64_t durationMs) {
     ESP_LOGI(TAG, "=======================================================");
     ESP_LOGI(TAG, "            POWER-ON SELF-TEST (POST)                  ");
     ESP_LOGI(TAG, "=======================================================");
@@ -130,12 +153,21 @@ void logPostReport(const PostReport& report, size_t fsTotal, uint8_t topFaultByt
              report.freePsramBytes / 1024);
     ESP_LOGI(TAG, "[STORAGE]    LittleFS: %s (%zu KB total, %zu KB free)", report.littleFsOk ? "MOUNTED" : "ERROR",
              fsTotal / 1024, report.littleFsFreeBytes / 1024);
-    ESP_LOGI(TAG, "[SENSOR TOP] MAX31856 CS=%d -> %s (CJ: %.1f°C, TC: %.1f°C, Fault: 0x%02X)",
-             config::PinConfig::CS_TOP, report.topSensorOk ? "OK" : "FAULT", static_cast<double>(report.topCjTemp),
-             static_cast<double>(report.topRawTemp), topFaultByte);
-    ESP_LOGI(TAG, "[SENSOR BOT] MAX31856 CS=%d -> %s (CJ: %.1f°C, TC: %.1f°C, Fault: 0x%02X)",
-             config::PinConfig::CS_BOTTOM, report.bottomSensorOk ? "OK" : "FAULT",
-             static_cast<double>(report.bottomCjTemp), static_cast<double>(report.bottomRawTemp), botFaultByte);
+    ESP_LOGI(TAG,
+             "[SENSOR TOP] MAX31856 CS=%d (Type %c) -> %s (CJ: %.1f°C, TC: %.1f°C, CJ-Off: %+.1f°C, TC-Off: %+.1f°C, "
+             "Fault: 0x%02X)",
+             config::PinConfig::CS_TOP, tcTypeLabel(settings.topTcType), report.topSensorOk ? "OK" : "FAULT",
+             static_cast<double>(report.topCjTemp), static_cast<double>(report.topRawTemp),
+             static_cast<double>(settings.topCjOffset), static_cast<double>(settings.topTcOffset), topFaultByte);
+    ESP_LOGI(TAG,
+             "[SENSOR BOT] MAX31856 CS=%d (Type %c) -> %s (CJ: %.1f°C, TC: %.1f°C, CJ-Off: %+.1f°C, TC-Off: %+.1f°C, "
+             "Fault: 0x%02X)",
+             config::PinConfig::CS_BOTTOM, tcTypeLabel(settings.bottomTcType), report.bottomSensorOk ? "OK" : "FAULT",
+             static_cast<double>(report.bottomCjTemp), static_cast<double>(report.bottomRawTemp),
+             static_cast<double>(settings.bottomCjOffset), static_cast<double>(settings.bottomTcOffset), botFaultByte);
+    ESP_LOGI(TAG, "[FILTER]     Median: %s (%u Samples) | EMA: %s (alpha=%.3f)",
+             settings.medianFilterEnabled ? "ON" : "OFF", static_cast<unsigned>(settings.medianWindowSize),
+             settings.emaFilterEnabled ? "ON" : "OFF", static_cast<double>(settings.emaAlpha));
     ESP_LOGI(TAG, "[ACTUATORS]  SSR Top=%s | SSR Bot=%s | Inhibit=%s", ssrTop ? "ON" : "OFF", ssrBot ? "ON" : "OFF",
              inhibited ? "ACTIVE" : "RELEASED");
     ESP_LOGI(TAG, "=======================================================");
@@ -183,8 +215,10 @@ void AppController::applySettingsToSubsystems() {
     _topBurst.setWindowMs(_settings.topBurstWindowMs);
     _bottomBurst.setWindowMs(_settings.bottomBurstWindowMs);
 
-    _topSensor.applyConfig(makeSensorConfig(_settings.topCjOffset, _settings));
-    _bottomSensor.applyConfig(makeSensorConfig(_settings.bottomCjOffset, _settings));
+    _topSensor.applyConfig(
+        makeSensorConfig(_settings.topCjOffset, _settings.topTcOffset, _settings.topTcType, _settings));
+    _bottomSensor.applyConfig(
+        makeSensorConfig(_settings.bottomCjOffset, _settings.bottomTcOffset, _settings.bottomTcType, _settings));
 
     _safety.updateConfig(makeSafetyConfig(_settings));
     _outputs.setSimulationMode(_settings.simulationMode);
@@ -231,8 +265,10 @@ void AppController::initSensors() {
 
     // Pre-load loaded MachineSettings (CJTO calibration offsets & filter parameters)
     // BEFORE begin() so hardware is initialized and verified directly with target settings (no double-reconfig).
-    _topSensor.applyConfig(makeSensorConfig(_settings.topCjOffset, _settings));
-    _bottomSensor.applyConfig(makeSensorConfig(_settings.bottomCjOffset, _settings));
+    _topSensor.applyConfig(
+        makeSensorConfig(_settings.topCjOffset, _settings.topTcOffset, _settings.topTcType, _settings));
+    _bottomSensor.applyConfig(
+        makeSensorConfig(_settings.bottomCjOffset, _settings.bottomTcOffset, _settings.bottomTcType, _settings));
 
     // Parallel init: start hardware for both channels without blocking serially
     _topSensor.begin(true);
@@ -294,7 +330,7 @@ PostReport AppController::runPowerOnSelfTest() {
     report.allPassed = report.littleFsOk && report.topSensorOk && report.bottomSensorOk && report.outputsSafe;
 
     const int64_t durationMs = (esp_timer_get_time() - startTimeUs) / 1000;
-    logPostReport(report, fsTotal, rTop.fault.rawByte, rBot.fault.rawByte, _outputs.getSsrTopState(),
+    logPostReport(report, _settings, fsTotal, rTop.fault.rawByte, rBot.fault.rawByte, _outputs.getSsrTopState(),
                   _outputs.getSsrBottomState(), _outputs.isInhibited(), durationMs);
 
     return report;

@@ -780,6 +780,61 @@
                         </summary>
                         <div class="sg-body">
                             <div class="form-group">
+                                <label for="set-top-tc-type" data-lang="settings.lbl_top_tc_type">
+                                    Top Sensor Type
+                                </label>
+                                <select id="set-top-tc-type" name="setTopTcType">
+                                    <option value="3">Type K (NiCr-Ni)</option>
+                                    <option value="2">Type J (Fe-CuNi)</option>
+                                    <option value="4">Type N (NiCrSi-NiSi)</option>
+                                    <option value="1">Type E (NiCr-CuNi)</option>
+                                    <option value="7">Type T (Cu-CuNi)</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label
+                                    for="set-bottom-tc-type"
+                                    data-lang="settings.lbl_bottom_tc_type"
+                                >
+                                    Bottom Sensor Type
+                                </label>
+                                <select id="set-bottom-tc-type" name="setBottomTcType">
+                                    <option value="3">Type K (NiCr-Ni)</option>
+                                    <option value="2">Type J (Fe-CuNi)</option>
+                                    <option value="4">Type N (NiCrSi-NiSi)</option>
+                                    <option value="1">Type E (NiCr-CuNi)</option>
+                                    <option value="7">Type T (Cu-CuNi)</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label
+                                    for="set-median-enabled"
+                                    data-lang="settings.lbl_median_enabled"
+                                >
+                                    Median Filter
+                                </label>
+                                <select id="set-median-enabled" name="setMedianEnabled">
+                                    <option value="true" data-lang="settings.opt_on">On</option>
+                                    <option value="false" data-lang="settings.opt_off">Off</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label
+                                    for="set-median-window"
+                                    data-lang="settings.lbl_median_window"
+                                >
+                                    Median Window
+                                </label>
+                                <select id="set-median-window" name="setMedianWindow">
+                                    <option value="3" data-lang="settings.opt_median_3">
+                                        3 Samples
+                                    </option>
+                                    <option value="5" data-lang="settings.opt_median_5">
+                                        5 Samples
+                                    </option>
+                                </select>
+                            </div>
+                            <div class="form-group">
                                 <label for="set-ema-enabled" data-lang="settings.lbl_ema_enabled">
                                     EMA Filter
                                 </label>
@@ -835,6 +890,42 @@
                                     step="0.1"
                                     min="-8.0"
                                     max="7.9"
+                                    autocomplete="off"
+                                    autocorrect="off"
+                                />
+                            </div>
+                            <div class="form-group">
+                                <label
+                                    for="set-tc-top-offset"
+                                    data-lang="settings.lbl_tc_top_offset"
+                                >
+                                    Top TC Calibration Offset (°C)
+                                </label>
+                                <input
+                                    type="number"
+                                    id="set-tc-top-offset"
+                                    name="setTcTopOffset"
+                                    step="0.1"
+                                    min="-20.0"
+                                    max="20.0"
+                                    autocomplete="off"
+                                    autocorrect="off"
+                                />
+                            </div>
+                            <div class="form-group">
+                                <label
+                                    for="set-tc-bottom-offset"
+                                    data-lang="settings.lbl_tc_bottom_offset"
+                                >
+                                    Bottom TC Calibration Offset (°C)
+                                </label>
+                                <input
+                                    type="number"
+                                    id="set-tc-bottom-offset"
+                                    name="setTcBottomOffset"
+                                    step="0.1"
+                                    min="-20.0"
+                                    max="20.0"
                                     autocomplete="off"
                                     autocorrect="off"
                                 />
