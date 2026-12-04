@@ -18,6 +18,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+* **Searchable Scrollable Profile Dropdowns, Theme `color-scheme` & Global Keyboard Navigation (`assets`, `components/output/test`)**:
+  * **Scrollable & Searchable Profile Selectors (`03_utils.js`, `05_tabs.css`, `de.js`, `14_app.js`):** Wrapped `#chart-profile-select` and `#profile-select` with `enhanceScrollableSelect()` displaying up to 8 visible items with live search filtering, `ArrowUp`/`ArrowDown`/`Enter`/`Escape` keyboard support, and synchronized `.value`/`.disabled`/`label[for]` bindings (`164.98 KB / 165 KB` gzipped).
+  * **Global Keyboard Navigation & Theme `color-scheme` (`14_app.js`, `01_variables.css`):** Added `initGlobalKeyboardNavigation()` for modals (`ArrowLeft`/`ArrowRight`, `Enter`, `Escape`), tabs (`ArrowLeft`/`ArrowRight`), and form/accordion focus traversal (`ArrowUp`/`ArrowDown`), plus `color-scheme: dark`/`light` on theme roots for native OS controls.
+  * **32-Bit Unity Assertion Fix (`test_output.cpp`):** Switched `test_ssr_modulator_mains_frequency` from `TEST_ASSERT_EQUAL_UINT64` to `TEST_ASSERT_EQUAL_UINT32` for ESP-IDF 32-bit Unity compatibility.
+
 * **Modular Signal Conditioning & Sensor Calibration (`components/filter`, `components/sensor`, `components/config`, `components/storage`, `components/web`, `main`, `assets`)**:
   * **Decoupled `filter` Component (`filter_chain.hpp/.cpp`):** Extracted `EmaFilter` from `MAX31856` and added a toggleable `MedianFilter` (`medianFilterEnabled`, `medianWindowSize` = 3 or 5 samples) orchestrated by `FilterChain` in deterministic order (`+TC Offset` $\rightarrow$ `MedianFilter` $\rightarrow$ `EmaFilter`).
   * **Per-Channel Thermocouple Calibration & Type Selection:** Added `topTcOffset` / `bottomTcOffset` ($\pm 20.0\,^\circ\text{C}$, step $0.1\,^\circ\text{C}$) and runtime-configurable `topTcType` / `bottomTcType` (`K, J, N, E, T` in `IDLE` via `MAX31856::applyConfig()` without reboot) across `MachineSettings`, LittleFS JSON persistence, `/api/status` limits, `/api/settings`, and Web UI (*Sensors & Signal Filter*).

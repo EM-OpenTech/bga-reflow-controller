@@ -11,6 +11,7 @@
 
 :root,
 [data-theme='dark'] {
+    color-scheme: dark;
     --bg-color: #0b0f19;
     --card-bg: rgba(22, 30, 49, 0.75);
     --card-border: rgba(255, 255, 255, 0.08);
@@ -57,6 +58,7 @@
 }
 
 [data-theme='light'] {
+    color-scheme: light;
     --bg-color: #f8fafc;
     --card-bg: #ffffff;
     --card-border: rgba(15, 23, 42, 0.08);

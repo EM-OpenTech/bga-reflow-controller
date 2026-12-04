@@ -500,3 +500,100 @@ window.showBackupStatus = ReflowApp.showBackupStatus;
 window.onOtaFileSelected = ReflowApp.onOtaFileSelected;
 window.startOtaUpload = ReflowApp.startOtaUpload;
 window.downloadDiagnostics = downloadDiagnostics;
+
+function initGlobalKeyboardNavigation() {
+    document.addEventListener('keydown', evt => {
+        const key = evt.key;
+        if (
+            key !== 'Escape' &&
+            key !== 'Enter' &&
+            key !== 'ArrowUp' &&
+            key !== 'ArrowDown' &&
+            key !== 'ArrowLeft' &&
+            key !== 'ArrowRight'
+        ) {
+            return;
+        }
+
+        const modalOverlay = document.getElementById('modal-overlay');
+        if (modalOverlay && modalOverlay.classList.contains('active')) {
+            const modalBtns = Array.from(modalOverlay.querySelectorAll('#modal-actions button:not(:disabled)'));
+            if (key === 'Escape') {
+                evt.preventDefault();
+                if (modalBtns.length > 0) modalBtns[0].click();
+                return;
+            }
+            if (key === 'ArrowLeft' || key === 'ArrowRight') {
+                if (document.activeElement?.tagName === 'INPUT') return;
+                evt.preventDefault();
+                if (modalBtns.length === 0) return;
+                const idx = modalBtns.indexOf(document.activeElement);
+                const dir = key === 'ArrowRight' ? 1 : -1;
+                const next = idx === -1 ? 0 : (idx + dir + modalBtns.length) % modalBtns.length;
+                modalBtns[next].focus();
+                return;
+            }
+            if (key === 'Enter' && document.activeElement?.tagName !== 'BUTTON') {
+                evt.preventDefault();
+                if (modalBtns.length > 0) modalBtns[modalBtns.length - 1].click();
+            }
+            return;
+        }
+
+        if (document.querySelector('.scroll-select.open')) {
+            return;
+        }
+
+        const activeEl = document.activeElement;
+        const tag = activeEl ? activeEl.tagName : '';
+
+        if (key === 'Escape') {
+            const logDrop = document.getElementById('status-log-dropdown');
+            if (logDrop && logDrop.classList.contains('open')) {
+                logDrop.classList.remove('open');
+            }
+            if (activeEl && typeof activeEl.blur === 'function') {
+                activeEl.blur();
+            }
+            return;
+        }
+
+        if ((key === 'ArrowLeft' || key === 'ArrowRight') && activeEl?.getAttribute('role') === 'tab') {
+            const tabs = Array.from(document.querySelectorAll('[role="tab"]'));
+            const idx = tabs.indexOf(activeEl);
+            if (idx !== -1) {
+                evt.preventDefault();
+                const dir = key === 'ArrowRight' ? 1 : -1;
+                const nextTab = tabs[(idx + dir + tabs.length) % tabs.length];
+                nextTab.click();
+                nextTab.focus();
+            }
+            return;
+        }
+
+        if (key === 'ArrowUp' || key === 'ArrowDown') {
+            if (tag === 'SELECT' || tag === 'TEXTAREA' || (tag === 'INPUT' && activeEl.type === 'number')) {
+                return;
+            }
+            const focusables = Array.from(
+                document.querySelectorAll(
+                    '[role="tab"], button:not(:disabled), input:not(:disabled):not([type="hidden"]), select:not(:disabled):not(.scroll-select-native), summary'
+                )
+            ).filter(el => el.offsetParent !== null);
+            if (focusables.length === 0) return;
+            evt.preventDefault();
+            const cur = focusables.indexOf(activeEl);
+            const dir = key === 'ArrowDown' ? 1 : -1;
+            const next = cur === -1 ? (dir > 0 ? 0 : focusables.length - 1) : (cur + dir + focusables.length) % focusables.length;
+            focusables[next].focus();
+        }
+    });
+}
+
+if (typeof document !== 'undefined' && typeof enhanceScrollableSelect === 'function') {
+    document.addEventListener('DOMContentLoaded', () => {
+        enhanceScrollableSelect('chart-profile-select');
+        enhanceScrollableSelect('profile-select');
+        initGlobalKeyboardNavigation();
+    });
+}

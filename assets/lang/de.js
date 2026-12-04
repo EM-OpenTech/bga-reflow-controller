@@ -129,6 +129,8 @@ window.LANG = {
     // ── Profil-Editor ──
     "profile.title": "Profil-Editor",
     "profile.load_label": "Profil laden",
+    "profile.search_placeholder": "Profil suchen...",
+    "profile.search_empty": "Keine Treffer",
     "profile.btn_new": "+ Neues Profil",
     "profile.btn_save": "Speichern",
     "profile.btn_delete": "Löschen",

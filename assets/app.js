@@ -1172,6 +1172,273 @@ const Sound = {
     },
 };
 
+// ── Scrollable Custom Select Wrapper (max 8 visible items) ──────────────────
+const _scrollSelectClosers = [];
+
+function enhanceScrollableSelect(selectId) {
+    if (typeof document === 'undefined') return;
+    const selectEl = document.getElementById(selectId);
+    if (!selectEl || selectEl.dataset.scrollEnhanced === '1') return;
+    selectEl.dataset.scrollEnhanced = '1';
+
+    const wrapper = document.createElement('div');
+    wrapper.className = 'scroll-select';
+
+    const trigger = document.createElement('button');
+    trigger.type = 'button';
+    trigger.id = `${selectId}-trigger`;
+    trigger.className = 'scroll-select-trigger';
+    trigger.setAttribute('aria-haspopup', 'listbox');
+    trigger.setAttribute('aria-expanded', 'false');
+
+    const labelEl = document.querySelector(`label[for="${selectId}"]`);
+    if (labelEl) {
+        labelEl.setAttribute('for', trigger.id);
+    }
+
+    const triggerText = document.createElement('span');
+    triggerText.className = 'scroll-select-trigger-text';
+    trigger.appendChild(triggerText);
+
+    const menu = document.createElement('div');
+    menu.className = 'scroll-select-menu';
+    menu.setAttribute('role', 'listbox');
+
+    const searchWrap = document.createElement('div');
+    searchWrap.className = 'scroll-select-search-wrap';
+    const searchInput = document.createElement('input');
+    searchInput.type = 'search';
+    searchInput.className = 'scroll-select-search';
+    searchInput.autocomplete = 'off';
+    searchInput.placeholder =
+        typeof t === 'function' ? t('profile.search_placeholder', 'Search...') : 'Search...';
+    searchWrap.appendChild(searchInput);
+
+    const listWrap = document.createElement('div');
+    listWrap.className = 'scroll-select-list';
+
+    const emptyMsg = document.createElement('div');
+    emptyMsg.className = 'scroll-select-empty';
+    emptyMsg.textContent =
+        typeof t === 'function' ? t('profile.search_empty', 'No matches') : 'No matches';
+    emptyMsg.hidden = true;
+
+    menu.appendChild(searchWrap);
+    menu.appendChild(listWrap);
+    menu.appendChild(emptyMsg);
+
+    selectEl.parentNode.insertBefore(wrapper, selectEl);
+    wrapper.appendChild(selectEl);
+    wrapper.appendChild(trigger);
+    wrapper.appendChild(menu);
+    selectEl.classList.add('scroll-select-native');
+    selectEl.setAttribute('aria-hidden', 'true');
+    selectEl.tabIndex = -1;
+
+    const closeMenu = () => {
+        wrapper.classList.remove('open');
+        trigger.setAttribute('aria-expanded', 'false');
+    };
+    _scrollSelectClosers.push(closeMenu);
+
+    const getVisibleOptions = () =>
+        Array.from(listWrap.querySelectorAll('.scroll-select-option:not([hidden]):not(:disabled)'));
+
+    const setHighlighted = targetBtn => {
+        listWrap.querySelectorAll('.scroll-select-option.highlighted').forEach(btn => {
+            btn.classList.remove('highlighted');
+        });
+        if (targetBtn) {
+            targetBtn.classList.add('highlighted');
+            if (typeof targetBtn.scrollIntoView === 'function') {
+                targetBtn.scrollIntoView({ block: 'nearest' });
+            }
+        }
+    };
+
+    const filterOptions = () => {
+        const q = searchInput.value.trim().toLowerCase();
+        let visibleCount = 0;
+        const buttons = listWrap.querySelectorAll('.scroll-select-option');
+        buttons.forEach(btn => {
+            const matches = !q || btn.textContent.toLowerCase().includes(q);
+            btn.hidden = !matches;
+            if (matches) {
+                visibleCount++;
+            }
+        });
+        emptyMsg.hidden = visibleCount > 0 || buttons.length === 0;
+        const visible = getVisibleOptions();
+        const activeVisible = visible.find(btn => btn.classList.contains('active'));
+        setHighlighted(q ? visible[0] || null : activeVisible || visible[0] || null);
+    };
+
+    const syncSelection = () => {
+        const selectedOpt = selectEl.options[selectEl.selectedIndex];
+        triggerText.textContent = selectedOpt ? selectedOpt.textContent : '';
+        const currentVal = selectEl.value;
+        const buttons = listWrap.querySelectorAll('.scroll-select-option');
+        buttons.forEach(btn => {
+            const isActive = btn.dataset.value === currentVal;
+            btn.classList.toggle('active', isActive);
+            btn.setAttribute('aria-selected', isActive ? 'true' : 'false');
+        });
+    };
+
+    const syncDisabled = () => {
+        trigger.disabled = Boolean(selectEl.disabled);
+        if (trigger.disabled) {
+            closeMenu();
+        }
+    };
+
+    const rebuildMenu = () => {
+        listWrap.innerHTML = '';
+        searchInput.placeholder =
+            typeof t === 'function' ? t('profile.search_placeholder', 'Search...') : 'Search...';
+        emptyMsg.textContent =
+            typeof t === 'function' ? t('profile.search_empty', 'No matches') : 'No matches';
+        Array.from(selectEl.options).forEach(opt => {
+            const item = document.createElement('button');
+            item.type = 'button';
+            item.className = 'scroll-select-option';
+            item.setAttribute('role', 'option');
+            item.dataset.value = opt.value;
+            item.textContent = opt.textContent;
+            item.disabled = Boolean(opt.disabled);
+            item.addEventListener('click', () => {
+                if (selectEl.disabled || opt.disabled) return;
+                const changed = selectEl.value !== opt.value;
+                selectEl.value = opt.value;
+                closeMenu();
+                if (changed) {
+                    selectEl.dispatchEvent(new Event('change', { bubbles: true }));
+                }
+            });
+            listWrap.appendChild(item);
+        });
+        filterOptions();
+        syncSelection();
+        syncDisabled();
+    };
+
+    const valueDesc = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value');
+    if (valueDesc && valueDesc.get && valueDesc.set) {
+        Object.defineProperty(selectEl, 'value', {
+            configurable: true,
+            get() {
+                return valueDesc.get.call(this);
+            },
+            set(val) {
+                valueDesc.set.call(this, val);
+                syncSelection();
+            },
+        });
+    }
+
+    const disabledDesc = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'disabled');
+    if (disabledDesc && disabledDesc.get && disabledDesc.set) {
+        Object.defineProperty(selectEl, 'disabled', {
+            configurable: true,
+            get() {
+                return disabledDesc.get.call(this);
+            },
+            set(val) {
+                disabledDesc.set.call(this, val);
+                syncDisabled();
+            },
+        });
+    }
+
+    const moveHighlight = delta => {
+        const visible = getVisibleOptions();
+        if (visible.length === 0) return;
+        const curIdx = visible.findIndex(btn => btn.classList.contains('highlighted'));
+        const nextIdx =
+            curIdx === -1
+                ? delta > 0
+                    ? 0
+                    : visible.length - 1
+                : (curIdx + delta + visible.length) % visible.length;
+        setHighlighted(visible[nextIdx]);
+    };
+
+    searchInput.addEventListener('click', evt => evt.stopPropagation());
+    searchInput.addEventListener('input', filterOptions);
+    searchInput.addEventListener('keydown', evt => {
+        if (evt.key === 'ArrowDown') {
+            evt.preventDefault();
+            moveHighlight(1);
+        } else if (evt.key === 'ArrowUp') {
+            evt.preventDefault();
+            moveHighlight(-1);
+        } else if (evt.key === 'Enter') {
+            evt.preventDefault();
+            const target =
+                listWrap.querySelector('.scroll-select-option.highlighted:not([hidden]):not(:disabled)') ||
+                getVisibleOptions()[0];
+            if (target) {
+                target.click();
+            }
+        }
+    });
+
+    trigger.addEventListener('keydown', evt => {
+        if (evt.key === 'ArrowDown' || evt.key === 'ArrowUp') {
+            evt.preventDefault();
+            if (!wrapper.classList.contains('open')) {
+                trigger.click();
+            } else {
+                moveHighlight(evt.key === 'ArrowDown' ? 1 : -1);
+            }
+        }
+    });
+
+    trigger.addEventListener('click', evt => {
+        evt.stopPropagation();
+        if (trigger.disabled) return;
+        const willOpen = !wrapper.classList.contains('open');
+        _scrollSelectClosers.forEach(fn => fn());
+        if (willOpen) {
+            searchInput.value = '';
+            filterOptions();
+            wrapper.classList.add('open');
+            trigger.setAttribute('aria-expanded', 'true');
+            const activeItem = listWrap.querySelector('.scroll-select-option.active');
+            if (activeItem && typeof activeItem.scrollIntoView === 'function') {
+                activeItem.scrollIntoView({ block: 'nearest' });
+            }
+            searchInput.focus();
+        }
+    });
+
+    selectEl.addEventListener('change', syncSelection);
+
+    const observer = new MutationObserver(rebuildMenu);
+    observer.observe(selectEl, {
+        childList: true,
+        subtree: true,
+        characterData: true,
+        attributes: true,
+        attributeFilter: ['disabled'],
+    });
+
+    rebuildMenu();
+}
+
+if (typeof document !== 'undefined') {
+    document.addEventListener('click', evt => {
+        if (!evt.target.closest('.scroll-select')) {
+            _scrollSelectClosers.forEach(fn => fn());
+        }
+    });
+    document.addEventListener('keydown', evt => {
+        if (evt.key === 'Escape') {
+            _scrollSelectClosers.forEach(fn => fn());
+        }
+    });
+}
+
 // ── Module: 04_api.js ──────────────────────────────────────
 
 // ── 3. REST API CLIENT ──────────────────────────────────────────────────
@@ -7201,5 +7468,102 @@ window.showBackupStatus = ReflowApp.showBackupStatus;
 window.onOtaFileSelected = ReflowApp.onOtaFileSelected;
 window.startOtaUpload = ReflowApp.startOtaUpload;
 window.downloadDiagnostics = downloadDiagnostics;
+
+function initGlobalKeyboardNavigation() {
+    document.addEventListener('keydown', evt => {
+        const key = evt.key;
+        if (
+            key !== 'Escape' &&
+            key !== 'Enter' &&
+            key !== 'ArrowUp' &&
+            key !== 'ArrowDown' &&
+            key !== 'ArrowLeft' &&
+            key !== 'ArrowRight'
+        ) {
+            return;
+        }
+
+        const modalOverlay = document.getElementById('modal-overlay');
+        if (modalOverlay && modalOverlay.classList.contains('active')) {
+            const modalBtns = Array.from(modalOverlay.querySelectorAll('#modal-actions button:not(:disabled)'));
+            if (key === 'Escape') {
+                evt.preventDefault();
+                if (modalBtns.length > 0) modalBtns[0].click();
+                return;
+            }
+            if (key === 'ArrowLeft' || key === 'ArrowRight') {
+                if (document.activeElement?.tagName === 'INPUT') return;
+                evt.preventDefault();
+                if (modalBtns.length === 0) return;
+                const idx = modalBtns.indexOf(document.activeElement);
+                const dir = key === 'ArrowRight' ? 1 : -1;
+                const next = idx === -1 ? 0 : (idx + dir + modalBtns.length) % modalBtns.length;
+                modalBtns[next].focus();
+                return;
+            }
+            if (key === 'Enter' && document.activeElement?.tagName !== 'BUTTON') {
+                evt.preventDefault();
+                if (modalBtns.length > 0) modalBtns[modalBtns.length - 1].click();
+            }
+            return;
+        }
+
+        if (document.querySelector('.scroll-select.open')) {
+            return;
+        }
+
+        const activeEl = document.activeElement;
+        const tag = activeEl ? activeEl.tagName : '';
+
+        if (key === 'Escape') {
+            const logDrop = document.getElementById('status-log-dropdown');
+            if (logDrop && logDrop.classList.contains('open')) {
+                logDrop.classList.remove('open');
+            }
+            if (activeEl && typeof activeEl.blur === 'function') {
+                activeEl.blur();
+            }
+            return;
+        }
+
+        if ((key === 'ArrowLeft' || key === 'ArrowRight') && activeEl?.getAttribute('role') === 'tab') {
+            const tabs = Array.from(document.querySelectorAll('[role="tab"]'));
+            const idx = tabs.indexOf(activeEl);
+            if (idx !== -1) {
+                evt.preventDefault();
+                const dir = key === 'ArrowRight' ? 1 : -1;
+                const nextTab = tabs[(idx + dir + tabs.length) % tabs.length];
+                nextTab.click();
+                nextTab.focus();
+            }
+            return;
+        }
+
+        if (key === 'ArrowUp' || key === 'ArrowDown') {
+            if (tag === 'SELECT' || tag === 'TEXTAREA' || (tag === 'INPUT' && activeEl.type === 'number')) {
+                return;
+            }
+            const focusables = Array.from(
+                document.querySelectorAll(
+                    '[role="tab"], button:not(:disabled), input:not(:disabled):not([type="hidden"]), select:not(:disabled):not(.scroll-select-native), summary'
+                )
+            ).filter(el => el.offsetParent !== null);
+            if (focusables.length === 0) return;
+            evt.preventDefault();
+            const cur = focusables.indexOf(activeEl);
+            const dir = key === 'ArrowDown' ? 1 : -1;
+            const next = cur === -1 ? (dir > 0 ? 0 : focusables.length - 1) : (cur + dir + focusables.length) % focusables.length;
+            focusables[next].focus();
+        }
+    });
+}
+
+if (typeof document !== 'undefined' && typeof enhanceScrollableSelect === 'function') {
+    document.addEventListener('DOMContentLoaded', () => {
+        enhanceScrollableSelect('chart-profile-select');
+        enhanceScrollableSelect('profile-select');
+        initGlobalKeyboardNavigation();
+    });
+}
 
 })();

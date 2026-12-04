@@ -80,16 +80,19 @@ static void test_ssr_modulator_clamping() {
 static void test_ssr_modulator_mains_frequency() {
     output::SsrModulator mod(50U);
     TEST_ASSERT_EQUAL_UINT8(50U, mod.getMainsFrequencyHz());
-    TEST_ASSERT_EQUAL_UINT64(output::DZC_SLOT_50HZ_US, mod.getSlotDurationUs());
+    TEST_ASSERT_EQUAL_UINT32(static_cast<uint32_t>(output::DZC_SLOT_50HZ_US),
+                             static_cast<uint32_t>(mod.getSlotDurationUs()));
 
     mod.setMainsFrequencyHz(60U);
     TEST_ASSERT_EQUAL_UINT8(60U, mod.getMainsFrequencyHz());
-    TEST_ASSERT_EQUAL_UINT64(output::DZC_SLOT_60HZ_US, mod.getSlotDurationUs());
+    TEST_ASSERT_EQUAL_UINT32(static_cast<uint32_t>(output::DZC_SLOT_60HZ_US),
+                             static_cast<uint32_t>(mod.getSlotDurationUs()));
 
     // Invalid frequency falls back to 50 Hz
     mod.setMainsFrequencyHz(45U);
     TEST_ASSERT_EQUAL_UINT8(50U, mod.getMainsFrequencyHz());
-    TEST_ASSERT_EQUAL_UINT64(output::DZC_SLOT_50HZ_US, mod.getSlotDurationUs());
+    TEST_ASSERT_EQUAL_UINT32(static_cast<uint32_t>(output::DZC_SLOT_50HZ_US),
+                             static_cast<uint32_t>(mod.getSlotDurationUs()));
 }
 
 // 5. Bresenham PDM Distribution Test (50%, 25%, 1%)
