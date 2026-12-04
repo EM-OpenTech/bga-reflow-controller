@@ -106,11 +106,9 @@ async function loadSettingsFromController() {
         if ($('set-fan-duration'))
             $('set-fan-duration').value = Format.int(data.fanCoolingDurationS ?? 60);
 
-        // SSR Burst-Fire
-        if ($('set-burst-top'))
-            $('set-burst-top').value = Format.int(data.topBurstWindowMs ?? 1000);
-        if ($('set-burst-bottom'))
-            $('set-burst-bottom').value = Format.int(data.bottomBurstWindowMs ?? 1000);
+        // SSR DZC Modulation
+        if ($('set-mains-freq'))
+            $('set-mains-freq').value = String(data.mainsFrequencyHz ?? 50);
 
         // PID Standard
         if ($('set-pid-lib-enabled'))
@@ -208,8 +206,7 @@ async function saveSettingsToController() {
             topTcOffset: Format.parseFloat($('set-tc-top-offset')?.value, 0.0),
             bottomTcOffset: Format.parseFloat($('set-tc-bottom-offset')?.value, 0.0),
 
-            topBurstWindowMs: Format.parseInt($('set-burst-top')?.value, 1000),
-            bottomBurstWindowMs: Format.parseInt($('set-burst-bottom')?.value, 1000),
+            mainsFrequencyHz: Format.parseInt($('set-mains-freq')?.value, 50),
 
             pidLibraryEnabled: $('set-pid-lib-enabled')?.value === 'true',
             topKp: Format.parseFloat($('set-top-kp')?.value, 2.0),
@@ -539,7 +536,7 @@ function validateSettingsPayload(data) {
         data.theme !== undefined ||
         data.language !== undefined ||
         data.settleTimeS !== undefined ||
-        data.topBurstWindowMs !== undefined ||
+        data.mainsFrequencyHz !== undefined ||
         data.safetyLimits !== undefined ||
         data.general !== undefined;
     if (!hasSettingsKey) {
@@ -565,8 +562,6 @@ function validateSettingsPayload(data) {
     const settleS = data.settleTimeS;
     const fanDelay = data.fanCoolingDelayS;
     const fanDur = data.fanCoolingDurationS;
-    const burstTop = data.topBurstWindowMs;
-    const burstBot = data.bottomBurstWindowMs;
     const alpha = data.emaAlpha;
     const topCj = data.topCjOffset;
     const botCj = data.bottomCjOffset;
@@ -594,8 +589,6 @@ function validateSettingsPayload(data) {
         checkRange(settleS, VALIDATION_LIMITS.MIN_SETTLE_S, VALIDATION_LIMITS.MAX_SETTLE_S, 'set-settle-time-s', 'val.settle_range', `Settle Time must be between ${VALIDATION_LIMITS.MIN_SETTLE_S}s and ${VALIDATION_LIMITS.MAX_SETTLE_S}s (Entered: ${settleS}s).`, { min: VALIDATION_LIMITS.MIN_SETTLE_S, max: VALIDATION_LIMITS.MAX_SETTLE_S, val: settleS }),
         checkRange(fanDelay, 0, 300, 'set-fan-delay', 'val.fan_delay_range', `Fan Cooling Delay must be between 0s and 300s (Entered: ${fanDelay}s).`, { min: 0, max: 300, val: fanDelay }),
         checkRange(fanDur, VALIDATION_LIMITS.MIN_FAN_DURATION_S, VALIDATION_LIMITS.MAX_FAN_DURATION_S, 'set-fan-duration', 'val.fan_dur_range', `Fan Cooling Duration must be between ${VALIDATION_LIMITS.MIN_FAN_DURATION_S}s and ${VALIDATION_LIMITS.MAX_FAN_DURATION_S}s (Entered: ${fanDur}s).`, { min: VALIDATION_LIMITS.MIN_FAN_DURATION_S, max: VALIDATION_LIMITS.MAX_FAN_DURATION_S, val: fanDur }),
-        checkRange(burstTop, VALIDATION_LIMITS.MIN_BURST_WINDOW_MS, VALIDATION_LIMITS.MAX_BURST_WINDOW_MS, 'set-burst-top', 'val.burst_top_range', `Top Burst Window must be between ${VALIDATION_LIMITS.MIN_BURST_WINDOW_MS}ms and ${VALIDATION_LIMITS.MAX_BURST_WINDOW_MS}ms (Entered: ${burstTop}ms).`, { min: VALIDATION_LIMITS.MIN_BURST_WINDOW_MS, max: VALIDATION_LIMITS.MAX_BURST_WINDOW_MS, val: burstTop }),
-        checkRange(burstBot, VALIDATION_LIMITS.MIN_BURST_WINDOW_MS, VALIDATION_LIMITS.MAX_BURST_WINDOW_MS, 'set-burst-bottom', 'val.burst_bot_range', `Bottom Burst Window must be between ${VALIDATION_LIMITS.MIN_BURST_WINDOW_MS}ms and ${VALIDATION_LIMITS.MAX_BURST_WINDOW_MS}ms (Entered: ${burstBot}ms).`, { min: VALIDATION_LIMITS.MIN_BURST_WINDOW_MS, max: VALIDATION_LIMITS.MAX_BURST_WINDOW_MS, val: burstBot }),
         checkRange(alpha, 0.01, 1.0, 'set-filter-alpha', 'val.alpha_range', `EMA Filter Alpha must be between 0.01 and 1.0 (Entered: ${Format.alpha(alpha)}).`, { min: '0.01', max: '1.0', val: Format.alpha(alpha) }),
         checkRange(topCj, VALIDATION_LIMITS.MIN_CJ_OFFSET, VALIDATION_LIMITS.MAX_CJ_OFFSET, 'set-cj-top-offset', 'val.cj_offset_range', `Top CJ Offset must be between ${Format.temp(VALIDATION_LIMITS.MIN_CJ_OFFSET)}°C and +${Format.temp(VALIDATION_LIMITS.MAX_CJ_OFFSET)}°C (Entered: ${Format.temp(topCj)}°C).`, { min: Format.temp(VALIDATION_LIMITS.MIN_CJ_OFFSET), max: '+' + Format.temp(VALIDATION_LIMITS.MAX_CJ_OFFSET), val: Format.temp(topCj) }),
         checkRange(botCj, VALIDATION_LIMITS.MIN_CJ_OFFSET, VALIDATION_LIMITS.MAX_CJ_OFFSET, 'set-cj-bottom-offset', 'val.cj_offset_range', `Bottom CJ Offset must be between ${Format.temp(VALIDATION_LIMITS.MIN_CJ_OFFSET)}°C and +${Format.temp(VALIDATION_LIMITS.MAX_CJ_OFFSET)}°C (Entered: ${Format.temp(botCj)}°C).`, { min: Format.temp(VALIDATION_LIMITS.MIN_CJ_OFFSET), max: '+' + Format.temp(VALIDATION_LIMITS.MAX_CJ_OFFSET), val: Format.temp(botCj) }),

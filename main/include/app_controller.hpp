@@ -33,8 +33,8 @@
 #include "esp_system.h"
 #include "fsm/reflow_fsm.hpp"
 #include "input/input_manager.hpp"
-#include "output/burst_fire.hpp"
 #include "output/output_manager.hpp"
+#include "output/ssr_modulator.hpp"
 #include "pid/pid_controller.hpp"
 #include "safety/safety_watchdog.hpp"
 #include "sensor/max31856.hpp"
@@ -42,10 +42,10 @@
 #include "simulation/thermal_simulator.hpp"
 #include "storage/storage_manager.hpp"
 #include "system_context.hpp"
-#include "tasks/burstfire_task.hpp"
 #include "tasks/control_task.hpp"
 #include "tasks/input_task.hpp"
 #include "tasks/safety_task.hpp"
+#include "tasks/ssr_modulator_task.hpp"
 #include "tasks/web_task.hpp"
 #include "web/rest_api.hpp"
 #include "web/usb_network.hpp"
@@ -130,8 +130,8 @@ public:
     [[nodiscard]] sim::ThermalSimulator& getSimulator() { return _simulator; }
     [[nodiscard]] pid::PIDController& getTopPid() { return _topPid; }
     [[nodiscard]] pid::PIDController& getBottomPid() { return _bottomPid; }
-    [[nodiscard]] output::BurstFire& getTopBurst() { return _topBurst; }
-    [[nodiscard]] output::BurstFire& getBottomBurst() { return _bottomBurst; }
+    [[nodiscard]] output::SsrModulator& getTopModulator() { return _topModulator; }
+    [[nodiscard]] output::SsrModulator& getBottomModulator() { return _bottomModulator; }
     [[nodiscard]] safety::SafetyWatchdog& getSafety() { return _safety; }
     [[nodiscard]] fsm::ReflowFSM& getFsm() { return _fsm; }
     [[nodiscard]] web::WifiManager& getWifi() { return _wifi; }
@@ -160,10 +160,10 @@ private:
     sim::ThermalSimulator _simulator; ///< Software thermal physics simulator
 
     // Control Services
-    pid::PIDController _topPid;     ///< Top heater closed-loop PID controller
-    pid::PIDController _bottomPid;  ///< Bottom heater closed-loop PID controller
-    output::BurstFire _topBurst;    ///< Top SSR burst-fire time-window modulator
-    output::BurstFire _bottomBurst; ///< Bottom SSR burst-fire time-window modulator
+    pid::PIDController _topPid;            ///< Top heater closed-loop PID controller
+    pid::PIDController _bottomPid;         ///< Bottom heater closed-loop PID controller
+    output::SsrModulator _topModulator;    ///< Top SSR DZC modulator
+    output::SsrModulator _bottomModulator; ///< Bottom SSR DZC modulator
 
     // Safety & Process Engine
     safety::SafetyWatchdog _safety; ///< Real-time thermal and hardware safety watchdog
@@ -176,7 +176,7 @@ private:
     // Decoupled Task Contexts
     SafetyTaskContext _safetyTaskContext;
     ControlTaskContext _controlTaskContext;
-    BurstfireTaskContext _burstfireTaskContext;
+    SsrModulatorTaskContext _ssrModulatorTaskContext;
     WebTaskContext _webTaskContext;
     InputTaskContext _inputTaskContext;
 

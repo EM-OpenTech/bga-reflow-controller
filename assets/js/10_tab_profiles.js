@@ -534,7 +534,7 @@ function validateProfilePayload(data) {
     if (
         data.maxTempTop !== undefined ||
         data.holdLowTolerance !== undefined ||
-        data.topBurstWindowMs !== undefined ||
+        data.mainsFrequencyHz !== undefined ||
         data.safetyLimits !== undefined
     ) {
         return {

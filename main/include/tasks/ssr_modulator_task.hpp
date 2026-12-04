@@ -17,10 +17,10 @@
  */
 
 /**
- * @file burstfire_task.hpp
- * @brief Core 1 100 Hz SSR zero-crossing burst-fire modulation task.
+ * @file ssr_modulator_task.hpp
+ * @brief Core 1 100 Hz SSR Distributive Zero Control (DZC) modulation task.
  *
- * Advances Top and Bottom BurstFire time windows and updates SSR GPIO outputs.
+ * Advances Top and Bottom SsrModulator Bresenham accumulators and updates SSR GPIO outputs.
  *
  * @copyright Copyright (C) 2026 EM-OpenTech, AGPL-3.0-or-later
  * @see https://github.com/EM-OpenTech/bga-reflow-controller
@@ -32,34 +32,34 @@
 #include "freertos/task.h"
 
 // ============================================================================
-// Burst-Fire Modulation Task (Core 1 / 100 Hz)
+// SSR Modulator Task (Core 1 / 100 Hz)
 // ============================================================================
 
 namespace output {
-class BurstFire;
+class SsrModulator;
 class OutputManager;
 } // namespace output
 
 namespace app {
 
 /**
- * @brief Isolated context holding strictly required dependencies for BurstFire task.
+ * @brief Isolated context holding strictly required dependencies for SsrModulator task.
  */
-struct BurstfireTaskContext {
-    output::BurstFire& topBurst;
-    output::BurstFire& bottomBurst;
+struct SsrModulatorTaskContext {
+    output::SsrModulator& topModulator;
+    output::SsrModulator& bottomModulator;
     output::OutputManager& outputs;
 
-    BurstfireTaskContext(output::BurstFire& tb, output::BurstFire& bb, output::OutputManager& out)
-        : topBurst(tb), bottomBurst(bb), outputs(out) {}
+    SsrModulatorTaskContext(output::SsrModulator& tm, output::SsrModulator& bm, output::OutputManager& out)
+        : topModulator(tm), bottomModulator(bm), outputs(out) {}
 };
 
 /**
- * @brief High-Frequency SSR Burst-Fire Modulation Task running on Core 1 at Priority 8.
- * Cycle: 100 Hz (10 ms) using vTaskDelayUntil.
+ * @brief High-Frequency SSR DZC Modulation Task running on Core 1 at Priority 8.
+ * Cycle: 100 Hz (10 ms) using vTaskDelayUntil (common divisor of 40 ms @ 50 Hz and 50 ms @ 60 Hz).
  *
- * @param pvParameters Pointer to BurstfireTaskContext instance.
+ * @param pvParameters Pointer to SsrModulatorTaskContext instance.
  */
-void burstfireTask(void* pvParameters);
+void ssrModulatorTask(void* pvParameters);
 
 } // namespace app

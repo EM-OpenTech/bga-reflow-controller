@@ -113,7 +113,7 @@ bool isMismatchedProfilePayload(const cJSON* root) {
     return (cJSON_GetObjectItem(root, "maxTempTop") != nullptr ||
             cJSON_GetObjectItem(root, "maxTempBottom") != nullptr ||
             cJSON_GetObjectItem(root, "holdLowTolerance") != nullptr ||
-            cJSON_GetObjectItem(root, "topBurstWindowMs") != nullptr ||
+            cJSON_GetObjectItem(root, "mainsFrequencyHz") != nullptr ||
             cJSON_GetObjectItem(root, "simulationMode") != nullptr ||
             cJSON_GetObjectItem(root, "hardwareBuzzerEnabled") != nullptr ||
             cJSON_GetObjectItem(root, "topPoints") != nullptr || cJSON_GetObjectItem(root, "bottomPoints") != nullptr ||

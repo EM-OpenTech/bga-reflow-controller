@@ -30,7 +30,7 @@ idf_component_register(
         "src/fsm_command_queue.cpp"
         "src/system_context.cpp"
         "src/tasks/safety_task.cpp"
-        "src/tasks/burstfire_task.cpp"
+        "src/tasks/ssr_modulator_task.cpp"
         "src/tasks/control_task.cpp"
         "src/tasks/input_task.cpp"
         "src/tasks/web_task.cpp"

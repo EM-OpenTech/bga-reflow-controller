@@ -59,8 +59,7 @@ static void test_config_default_values() {
     TEST_ASSERT_FLOAT_WITHIN(0.1f, 280.0f, settings.maxTempBottom);
     TEST_ASSERT_FLOAT_WITHIN(0.1f, 45.0f, settings.coolingSafeTemp);
     TEST_ASSERT_EQUAL_UINT32(0, settings.preheatHoldTimeoutMin);
-    TEST_ASSERT_EQUAL_UINT32(1000, settings.topBurstWindowMs);
-    TEST_ASSERT_EQUAL_UINT32(1000, settings.bottomBurstWindowMs);
+    TEST_ASSERT_EQUAL_UINT8(50, settings.mainsFrequencyHz);
     TEST_ASSERT_EQUAL_STRING("en", settings.language.c_str());
     TEST_ASSERT_EQUAL_STRING("light", settings.theme.c_str());
     TEST_ASSERT_TRUE(settings.softwareBuzzerEnabled);
@@ -103,16 +102,12 @@ static void test_config_settings_validation() {
     TEST_ASSERT_FALSE(settings.validate().valid);
     settings.emaAlpha = 0.3f;
 
-    // SSR Burst-Fire Window (MIN_BURST_WINDOW_MS .. MAX_BURST_WINDOW_MS)
-    settings.topBurstWindowMs = 100;                                        // < 500 ms must fail
+    // Mains Frequency (50 Hz or 60 Hz)
+    settings.mainsFrequencyHz = 45;
     TEST_ASSERT_FALSE(settings.validate().valid);
-    settings.topBurstWindowMs = config::Limits::MAX_BURST_WINDOW_MS + 1000; // > MAX_BURST_WINDOW_MS must fail
-    TEST_ASSERT_FALSE(settings.validate().valid);
-    settings.topBurstWindowMs = 1000;
-
-    settings.bottomBurstWindowMs = 499; // < 500 ms must fail
-    TEST_ASSERT_FALSE(settings.validate().valid);
-    settings.bottomBurstWindowMs = 1000;
+    settings.mainsFrequencyHz = 60;
+    TEST_ASSERT_TRUE(settings.validate().valid);
+    settings.mainsFrequencyHz = 50;
 
     // FSM Settle duration (1 .. 60 s)
     settings.settleTimeS = 0;  // < 1 s must fail

@@ -37,7 +37,7 @@ In safety-critical thermal systems, inconsistent limits, mismatched pin definiti
                    v                                                                           v
     [ Embedded System Core ]                                                    [ Storage & Communication ]
     - sensor::MAX31856       (SPI pins, CJTO offsets, EMA alpha)                - storage::StorageManager   (Serialization)
-    - output::BurstFire      (SSR pins, burst window bounds)                    - web_server::RestApi       (Validation)
+    - output::SsrModulator   (SSR pins, mains frequency 50/60 Hz)              - web_server::RestApi       (Validation)
     - output::OutputManager  (Fan, Lamp, Buzzer pins & timings)                 - Web UI Dashboard          (Sync Limits)
     - input::InputManager    (Start/Stop, Switch pins)                          - simulation::ThermalModel  (Sync Timings)
     - safety::SafetyWatchdog (Max temp, Stuck SSR, No-Rise)
@@ -241,7 +241,7 @@ void configure_system()
     config::MachineSettings settings;
     settings.simulationMode = false;
     settings.maxTempTop = 270.0f;
-    settings.topBurstWindowMs = 1000;
+    settings.mainsFrequencyHz = 50;
 
     // 2. Validate configuration
     config::ValidationResult res = settings.validate();

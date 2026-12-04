@@ -9,7 +9,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+* **Pure Full-Wave DZC SSR Modulation (`output::SsrModulator`, `ssr_modulator_task`, `components/config`, `components/storage`, `components/web`, `main`, `assets`)**:
+  * **Replaced `BurstFire` (TPO) with `SsrModulator` (DZC / Bresenham 1st-Order PDM):** Removed `burst_fire.hpp/.cpp` and `burstfire_task.hpp/.cpp`; introduced `ssr_modulator.hpp/.cpp` (`0.1 %` / `0..1000` permille resolution) and `ssr_modulator_task.hpp/.cpp` (`100 Hz` / `10 ms` Core 1 loop via `vTaskDelayUntil`, `esp_timer_get_time()` microsecond slot tracking).
+  * **50 Hz / 60 Hz Full-Wave Slot Switching & Phase Staggering:** Replaced `topBurstWindowMs` / `bottomBurstWindowMs` (`MIN_BURST_WINDOW_MS`, `MAX_BURST_WINDOW_MS`) with `mainsFrequencyHz` (`50 Hz` $\rightarrow$ `40 ms` / 2 full cycles, `60 Hz` $\rightarrow$ `50 ms` / 3 full cycles) and `50 %` Top/Bottom phase staggering (`0` vs. `500` permille) across `MachineSettings`, `JsonSerializer`, `/api/status`, `/api/settings`, and Web UI (`set-mains-freq`).
+  * **Deterministic Unit Tests & TSan Coverage:** Replaced `BurstFire` tests in `test_output.cpp` with deterministic Bresenham distribution (`50 %`, `25 %`, `1 %`), `50 Hz`/`60 Hz` slot timing, phase staggering, and `NaN`/`Inf`/zero-cutoff safety tests (`249 Tests, 0 Failures` under ASan/UBSan; `0 Data Races` under TSan).
+
 ### Added
+
+* **Modular Signal Conditioning & Sensor Calibration (`components/filter`, `components/sensor`, `components/config`, `components/storage`, `components/web`, `main`, `assets`)**:
+  * **Decoupled `filter` Component (`filter_chain.hpp/.cpp`):** Extracted `EmaFilter` from `MAX31856` and added a toggleable `MedianFilter` (`medianFilterEnabled`, `medianWindowSize` = 3 or 5 samples) orchestrated by `FilterChain` in deterministic order (`+TC Offset` $\rightarrow$ `MedianFilter` $\rightarrow$ `EmaFilter`).
+  * **Per-Channel Thermocouple Calibration & Type Selection:** Added `topTcOffset` / `bottomTcOffset` ($\pm 20.0\,^\circ\text{C}$, step $0.1\,^\circ\text{C}$) and runtime-configurable `topTcType` / `bottomTcType` (`K, J, N, E, T` in `IDLE` via `MAX31856::applyConfig()` without reboot) across `MachineSettings`, LittleFS JSON persistence, `/api/status` limits, `/api/settings`, and Web UI (*Sensors & Signal Filter*).
+  * **Extended POST Diagnostics & Unit Tests:** Added TC type, CJ/TC offsets, and Median/EMA status (`ON`/`OFF` + parameters) to `logPostReport()` and added `test_filter.cpp` (`run_filter_tests()`; `249 Tests, 0 Failures` under ASan/UBSan).
 
 * **Permanent Post-Mortem Crash Logger & Chunked Diagnostics Bundle (`components/debug`, `main`, `components/web`, `assets`)**:
   * **Renamed & Integrated `crash_log`:** Renamed `dev_log` to `crash_log` and permanently wired `debug::init()` into `AppController::begin()` (after LittleFS mount) and `debug::append()` into `WebServer` `customLogHook`.

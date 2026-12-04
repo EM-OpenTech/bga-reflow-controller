@@ -48,11 +48,11 @@ namespace web {
  * @brief FreeRTOS Task Handles for runtime stack & health monitoring.
  */
 struct TaskHandles {
-    TaskHandle_t safetyTask = nullptr;    ///< Task handle for safety watchdog loop
-    TaskHandle_t burstfireTask = nullptr; ///< Task handle for zero-cross burst-fire SSR loop
-    TaskHandle_t controlTask = nullptr;   ///< Task handle for Core 1 5Hz (200ms) PID control loop
-    TaskHandle_t inputTask = nullptr;     ///< Task handle for button debouncing loop
-    TaskHandle_t webTask = nullptr;       ///< Task handle for HTTP/WebSocket server
+    TaskHandle_t safetyTask = nullptr;       ///< Task handle for safety watchdog loop
+    TaskHandle_t ssrModulatorTask = nullptr; ///< Task handle for zero-cross DZC SSR loop
+    TaskHandle_t controlTask = nullptr;      ///< Task handle for Core 1 5Hz (200ms) PID control loop
+    TaskHandle_t inputTask = nullptr;        ///< Task handle for button debouncing loop
+    TaskHandle_t webTask = nullptr;          ///< Task handle for HTTP/WebSocket server
 };
 
 #include "config/post_report.hpp"

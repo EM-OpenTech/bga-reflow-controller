@@ -72,7 +72,7 @@ The `web` component runs on **CPU Core 0** (`web_task`, Priority 5) to completel
 ## 3. REST API Specification
 
 ### System Telemetry & Configuration
-* **`GET /api/status`**: Complete diagnostic snapshot including active FSM state, live temperatures, FreeRTOS stack high-watermarks (`safety`, `burstfire`, `control`, `input`, `web`), heap memory headroom, boot POST diagnostics, LittleFS storage wear-leveling metrics, and compile-time validation limits.
+* **`GET /api/status`**: Complete diagnostic snapshot including active FSM state, live temperatures, FreeRTOS stack high-watermarks (`safety`, `ssrModulator`, `control`, `input`, `web`), heap memory headroom, boot POST diagnostics, LittleFS storage wear-leveling metrics, and compile-time validation limits.
 * **`GET /api/diagnostics`**: Streams the complete One-Click Diagnostics Bundle (`bga-diagnostics.json`) in chunks (`firmware` with `uptime` and `appElfSha256`, deduplicated `status`, `settings`, chronological `liveCliLog` + `lastCrash`/`prevCrash` arrays, and Base64-encoded flash `coredump` when available).
 * **`GET /api/crashlog`**: Streams the latest persisted post-mortem crash report (`/littlefs/logs/last_crash.txt`) as plain text.
 * **`GET /api/settings`**: Returns current machine settings (thermal limits, watchdog windows, PID gains, sensor calibration offsets).

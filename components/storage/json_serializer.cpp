@@ -262,9 +262,8 @@ bool JsonSerializer::serializeSettings(const config::MachineSettings& settings, 
     cJSON_AddNumberToObject(root.get(), "topTcOffset", round1(settings.topTcOffset));
     cJSON_AddNumberToObject(root.get(), "bottomTcOffset", round1(settings.bottomTcOffset));
 
-    // SSR BurstFire Windows
-    cJSON_AddNumberToObject(root.get(), "topBurstWindowMs", settings.topBurstWindowMs);
-    cJSON_AddNumberToObject(root.get(), "bottomBurstWindowMs", settings.bottomBurstWindowMs);
+    // SSR DZC Modulation
+    cJSON_AddNumberToObject(root.get(), "mainsFrequencyHz", settings.mainsFrequencyHz);
 
     // PID Parameters
     addBool(root.get(), "pidLibraryEnabled", settings.pidLibraryEnabled);
@@ -349,8 +348,8 @@ bool JsonSerializer::deserializeSettings(const std::string& json, config::Machin
     outSettings.topTcOffset = getFloat1(root.get(), "topTcOffset", outSettings.topTcOffset);
     outSettings.bottomTcOffset = getFloat1(root.get(), "bottomTcOffset", outSettings.bottomTcOffset);
 
-    outSettings.topBurstWindowMs = getUint(root.get(), "topBurstWindowMs", outSettings.topBurstWindowMs);
-    outSettings.bottomBurstWindowMs = getUint(root.get(), "bottomBurstWindowMs", outSettings.bottomBurstWindowMs);
+    outSettings.mainsFrequencyHz =
+        static_cast<uint8_t>(getUint(root.get(), "mainsFrequencyHz", outSettings.mainsFrequencyHz));
 
     outSettings.pidLibraryEnabled = getBool(root.get(), "pidLibraryEnabled", outSettings.pidLibraryEnabled);
     outSettings.topKp = getFloat2(root.get(), "topKp", outSettings.topKp);

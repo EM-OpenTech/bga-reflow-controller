@@ -290,15 +290,12 @@ static void test_web_domain_model_range_validations() {
     settings.emaAlpha = 0.3f; // Reset back to valid
     TEST_ASSERT_TRUE(settings.validate().valid);
 
-    // Burst-Fire Windows (500 .. 5000 ms)
-    settings.topBurstWindowMs = 100;
+    // Mains Frequency (50 or 60 Hz)
+    settings.mainsFrequencyHz = 70;
     TEST_ASSERT_FALSE(settings.validate().valid);
-    settings.topBurstWindowMs = 500;
+    settings.mainsFrequencyHz = 60;
     TEST_ASSERT_TRUE(settings.validate().valid);
-
-    settings.bottomBurstWindowMs = 400;
-    TEST_ASSERT_FALSE(settings.validate().valid);
-    settings.bottomBurstWindowMs = 1000;
+    settings.mainsFrequencyHz = 50;
     TEST_ASSERT_TRUE(settings.validate().valid);
 
     // Settle duration (1 .. 60 s)

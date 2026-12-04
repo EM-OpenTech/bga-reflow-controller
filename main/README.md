@@ -27,7 +27,7 @@ The BGA Reflow Controller firmware operates on an **ESP32-S3-WROOM-1-N16R8** (24
                |  4. Hardware Inputs Debounce Setup                        |
                |  5. Dual MAX31856 SPI2 Hardware POST & Direct Init        |
                |  5b. Power-On Self-Test (POST Diagnostics & Health Check) |
-               |  6. Dual-Channel QuickPID & BurstFire Modulator Setup     |
+               |  6. Dual-Channel QuickPID & SsrModulator (DZC) Setup     |
                |  7. SafetyWatchdog Verification & Interlock Binding       |
                |  8. SoftAP Wi-Fi, mDNS (reflow.local) & WebServer Launch  |
                |  9. Spawn Dual-Core FreeRTOS Tasks                        |
@@ -45,8 +45,8 @@ The BGA Reflow Controller firmware operates on an **ESP32-S3-WROOM-1-N16R8** (24
 | - Stuck SSR & Heater Failure (No-Rise)    | | - Dispatches SW_FAN & SW_LAMP switches    |
 | - Hardware Inhibit (OutputManager)        | | - Posts FsmCommand to Core 1 Queue        |
 |                                           | |                                           |
-| Priority 8: burstfire_task (100 Hz / 10ms)| | Priority 5: web_task (2 Hz / 500 ms)      |
-| - Advances 10ms PWM Window Accumulators   | | - Reads Atomic SystemContext Snapshot     |
+| Priority 8: ssr_mod_task (100 Hz / 10 ms) | | Priority 5: web_task (2 Hz / 500 ms)      |
+| - Advances DZC Bresenham Slot Accumulators| | - Reads Atomic SystemContext Snapshot     |
 | - Zero-Drift Solid-State Relay Gate Drive | | - Streams JSON Telemetry to WebSocket     |
 |                                           | | - Asynchronous HTTP 1.1 Web Server        |
 | Priority 7: control_task (5 Hz / 200 ms)  | | - Captive Portal DNS Responder (UDP 53)   |
@@ -73,8 +73,8 @@ The firmware is divided into 11 specialized components, all instantiated and coo
      v               v               v               v               v               v
  [ config ]     [ storage ]     [ output ]       [ input ]       [ sensor ]       [ pid ]
   - Limits       - LittleFS      - OutputManager  - InputManager  - Dual MAX31856 - QuickPID (Top)
-  - Pins         - Settings      - BurstFire(Top) - Buttons       - SPI2 Host     - QuickPID (Bot)
-  - Timings      - Profiles      - BurstFire(Bot) - Switches      - Hardware CJC  - sTune Engine
+  - Pins         - Settings      - SsrModulator(Top) - Buttons    - SPI2 Host     - QuickPID (Bot)
+  - Timings      - Profiles      - SsrModulator(Bot) - Switches   - Hardware CJC  - sTune Engine
      |               |               |               |               |               |
      +---------------+---------------+-------+-------+---------------+---------------+
                                              |
@@ -92,7 +92,7 @@ The firmware is divided into 11 specialized components, all instantiated and coo
 | :--- | :--- | :--- |
 | **`config`** | Central compile-time limits, hardware pinouts, timing constants, and schema versions. | Included globally by all modules; zero runtime overhead. |
 | **`storage`** | LittleFS file persistence, wear-leveling quotas, atomic staging, and schema migration. | Injected into `WebServer` for REST API profile and setting CRUD operations. |
-| **`output`** | GPIO actuator HAL, polarity inversion, zero-crossing burst-fire PWM, and safety lockout. | Updated by `burstfire_task` (100 Hz); locked by `safety_task` on emergency. |
+| **`output`** | GPIO actuator HAL, polarity inversion, zero-crossing DZC modulation, and safety lockout. | Updated by `ssr_mod_task` (100 Hz); locked by `safety_task` on emergency. |
 | **`input`** | 50 Hz hardware switch debouncing, long-press detection, and manual toggle overrides. | Polled by `input_task` (Core 0); posts validated actions to `g_fsmCmdQueue`. |
 | **`sensor`** | Maxim/ADI MAX31856 SPI driver, cold junction compensation, EMA filters, and POR recovery. | Read exclusively by `control_task` on Core 1 (Single-Writer architecture). |
 | **`pid`** | C++20 port of QuickPID (P-on-M / P-on-E) and sTune frequency-response autotuner. | Computed synchronously in `control_task` at 5 Hz (200 ms). |
@@ -154,7 +154,7 @@ When power is applied, `app_main()` and `AppController::begin()` coordinate an o
 [ Phase 5b: Power-On Self-Test ]     ---> Hardware diagnosis (Register toggle POST, brownout cause, memory, sensors)
      |
      v
-[ Phase 6: Control Loops & Safety ]  ---> QuickPID tunings, BurstFire windows & Safety Watchdog
+[ Phase 6: Control Loops & Safety ]  ---> QuickPID tunings, DZC mains frequency & Safety Watchdog
      |
      v
 [ Phase 7: Networking & Server ]    ---> Starts SoftAP Wi-Fi, mDNS (reflow.local), and HTTP daemon
@@ -176,7 +176,7 @@ All tasks register with the **ESP-IDF Task Watchdog Timer (TWDT)** (5-second tim
 | Task Name | Core | Frequency | Priority | Stack | Functionality |
 | :--- | :---: | :---: | :---: | :---: | :--- |
 | **`safety_task`** | 1 | 20 Hz (50 ms) | **10** (Highest) | 4096 B | Real-time hazard detection, stuck SSR / no-rise monitoring, hardware inhibit. |
-| **`burstfire_task`**| 1 | 100 Hz (10 ms) | **8** | 4096 B | Zero-crossing time-proportional SSR PWM gate switching with zero drift. |
+| **`ssr_mod_task`**  | 1 | 100 Hz (10 ms) | **8** | 4096 B | Zero-crossing full-wave DZC (Bresenham PDM) SSR gate switching. |
 | **`control_task`** | 1 | 5 Hz (200 ms) | **7** | 8192 B | Synchronous control loop: sensor sampling, FSM state engine, PID calculations. |
 | **`input_task`** | 0 | 50 Hz (20 ms) | **6** | 4096 B | Physical GPIO button debouncing, long-press detection, master switch overrides. |
 | **`web_task`** | 0 | 2 Hz (500 ms) | **5** | 8192 B | Periodic WebSocket live telemetry frame broadcasting to connected browsers. |
@@ -185,11 +185,11 @@ All tasks register with the **ESP-IDF Task Watchdog Timer (TWDT)** (5-second tim
 
 To enforce modular encapsulation and prevent unnecessary coupling with monolithic controller state, background tasks do not receive the full `AppController&`. Instead, dedicated, strongly-typed context structures inject only the minimal set of dependencies required for each task:
 
-* **`BurstfireTaskContext`** (`burstfire_task`): Injects solely `topBurst`, `bottomBurst`, and `outputs` for high-frequency (100 Hz) SSR PWM switching.
+* **`SsrModulatorTaskContext`** (`ssr_mod_task`): Injects solely `topModulator`, `bottomModulator`, and `outputs` for high-frequency (100 Hz) DZC SSR switching.
 * **`InputTaskContext`** (`input_task`): Injects debounced `inputs`, `safety` supervisor, `storage`, `context`, and `fsm` for button/switch events and profile triggering.
 * **`WebTaskContext`** (`web_task`): Injects only `SystemContext` and `webServer` for periodic WebSocket telemetry streaming.
 * **`SafetyTaskContext`** (`safety_task`): Injects solely `settings`, `safety`, `fsm`, and const `SensorMailbox` for lock-free 20 Hz hazard monitoring.
-* **`ControlTaskContext`** (`control_task`): Injects `context`, `storage`, `settings`, sensors, `simulator`, PIDs, `BurstFire`, `safety`, `fsm`, `SensorMailbox`, and subsystem-apply callback (zero access to `wifi`, `webServer`, `inputs`, or `outputs`).
+* **`ControlTaskContext`** (`control_task`): Injects `context`, `storage`, `settings`, sensors, `simulator`, PIDs, `SsrModulator`, `safety`, `fsm`, `SensorMailbox`, and subsystem-apply callback (zero access to `wifi`, `webServer`, `inputs`, or `outputs`).
 
 ---
 
@@ -284,7 +284,7 @@ idf_component_register(
         "src/fsm_command_queue.cpp"
         "src/system_context.cpp"
         "src/tasks/safety_task.cpp"
-        "src/tasks/burstfire_task.cpp"
+        "src/tasks/ssr_modulator_task.cpp"
         "src/tasks/control_task.cpp"
         "src/tasks/input_task.cpp"
         "src/tasks/web_task.cpp"

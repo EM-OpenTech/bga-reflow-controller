@@ -19,7 +19,7 @@ The `output` component solves this through two coordinated C++ modules:
                    | (setPower 0..100%)                               |
                    v                                                  | (setInhibit true/false)
     +--------------------------------+                                |
-    |      output::BurstFire         |                                |
+    |      output::SsrModulator      |                                |
     |  - Time-Proportional PWM       |                                |
     |  - Microsecond Drift-Free      |                                |
     +--------------------------------+                                |
@@ -66,23 +66,13 @@ Defined centrally in `config::PinConfig` (`components/config/include/config/pin_
 
 ---
 
-## 3. `output::BurstFire` – Time-Proportional PWM
+## 3. `output::SsrModulator` – Distributive Zero Control (DZC / Bresenham PDM)
 
-[`BurstFire`](include/output/burst_fire.hpp) converts a continuous PID power demand (`0.0%` to `100.0%`) into discrete ON/OFF duty cycles over a configurable time window (**Schwingungspaketsteuerung**).
+[`SsrModulator`](include/output/ssr_modulator.hpp) converts a continuous PID power demand (`0.0%` to `100.0%`) into evenly distributed full-wave AC switching slots using a 1st-order integer Bresenham error accumulator (`0.1%` / `0..1000` permille resolution):
 
-### A. Mathematical Principle
-
-Given a time window duration $T_{\text{window}}$ (e.g. 1000 ms) and a PID power request $P$ (e.g. 35.0 %):
-$$t_{\text{ON}} = \frac{P}{100.0} \times T_{\text{window}} = 350\,\text{ms}$$
-$$t_{\text{OFF}} = T_{\text{window}} - t_{\text{ON}} = 650\,\text{ms}$$
-
-```
-  Window Start                                                            Window End
-  +-----------------------------------+-----------------------------------+
-  |           SSR ON (350 ms)         |          SSR OFF (650 ms)         |
-  +-----------------------------------+-----------------------------------+
-  |<------------------------ 1000 ms Window ----------------------------->|
-```
+- **50 Hz Mains:** `40 ms` slot (`2` full AC cycles)
+- **60 Hz Mains:** `50 ms` slot (`3` full AC cycles)
+- **Phase Staggering:** Top starts at `0` permille, Bottom at `500` permille (`DZC_PHASE_STAGGER_HALF`) to minimize simultaneous peak current draw.
 
 ### B. Microsecond Precision & Drift Elimination
 * **64-bit Hardware Timer (`esp_timer_get_time`)**: Tracks elapsed microseconds since boot without 71-minute rollover bugs.
@@ -118,7 +108,7 @@ $$t_{\text{OFF}} = T_{\text{window}} - t_{\text{ON}} = 650\,\text{ms}$$
 
 In the BGA Reflow Controller firmware, outputs are orchestrated across dedicated FreeRTOS tasks:
 
-1. **`burstfire_task` (Core 1, 100 Hz / 10 ms)**:
+1. **`ssr_modulator_task` (Core 1, 100 Hz / 10 ms)**:
    * Periodically updates `topBurst.update()` and `botBurst.update()`.
    * Immediately transmits calculated states to `outputs.setSsrTop()` and `outputs.setSsrBottom()`.
 2. **`control_task` (Core 1, 5 Hz / 200 ms)**:
@@ -132,30 +122,31 @@ In the BGA Reflow Controller firmware, outputs are orchestrated across dedicated
 
 ```cpp
 #include "output/output_manager.hpp"
-#include "output/burst_fire.hpp"
+#include "output/ssr_modulator.hpp"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 
 output::OutputManager outputs;
-output::BurstFire     topBurst(1000); // 1000 ms burst window
+output::SsrModulator  topModulator(50U, 0U); // 50 Hz (40 ms DZC slot)
 
 void app_main() {
     // 1. Initialize GPIO outputs safely
     outputs.begin();
+    topModulator.begin(50U, 0U);
 
     // 2. Set requested power (e.g., from PID controller: 40%)
-    topBurst.setPower(40.0f);
+    topModulator.setPower(40.0f);
 
-    // 3. Periodic BurstFire task loop (100 Hz / 10 ms):
+    // 3. Periodic SsrModulator task loop (100 Hz / 10 ms):
     TickType_t lastWakeTime = xTaskGetTickCount();
     const TickType_t period = pdMS_TO_TICKS(10);
 
     while (true) {
-        // Update burst-fire PWM calculation
-        topBurst.update();
+        // Update DZC Bresenham slot state
+        topModulator.update();
 
         // Write resulting ON/OFF state to physical GPIO
-        outputs.setSsrTop(topBurst.getState());
+        outputs.setSsrTop(topModulator.getState());
 
         vTaskDelayUntil(&lastWakeTime, period);
     }
@@ -166,20 +157,18 @@ void app_main() {
 
 ## 7. API Reference
 
-### `output::BurstFire`
+### `output::SsrModulator`
 
 | Method | Description |
 | :--- | :--- |
-| `BurstFire(uint32_t windowMs)` | Constructor with initial window duration in ms (default: 1000 ms). |
-| `void begin(uint32_t windowMs)` | Initializes starting timestamp and resets state to OFF. |
-| `void setPower(float percent)` | Sets requested power percentage (clamped to `0.0%` .. `100.0%`). |
+| `SsrModulator(uint8_t mainsFreqHz, uint16_t initialPhasePermille)` | Constructor with mains frequency (`50`/`60` Hz) and phase offset (`0..999`). |
+| `void begin(uint8_t mainsFreqHz, uint16_t initialPhasePermille)` | Initializes slot timestamp and phase stagger, resets state to OFF. |
+| `void setPower(float percent)` | Sets requested power percentage (clamped to `0.0%` .. `100.0%`, `0.1%` resolution). |
 | `float getPower() const` | Returns current requested power percentage. |
-| `void setWindowMs(uint32_t windowMs)` | Updates window duration (clamped to `500` .. `4000` ms). |
-| `uint32_t getWindowMs() const` | Returns active window duration in ms. |
-| `void update()` | Evaluates elapsed window time and recalculates SSR state. |
+| `void setMainsFrequencyHz(uint8_t freqHz)` | Configures `50` Hz (`40 ms` slot) or `60` Hz (`50 ms` slot). |
+| `uint8_t getMainsFrequencyHz() const` | Returns active mains frequency in Hz. |
+| `void update()` / `void updateAtUs(uint64_t nowUs)` | Evaluates elapsed slot time and advances Bresenham state. |
 | `bool getState() const` | Returns active calculated state (`true` = ON, `false` = OFF). |
-| `uint32_t getOnTimeMs() const` | Returns active ON duration in ms. |
-| `uint32_t getOffTimeMs() const` | Returns active OFF duration in ms. |
 | `void reset()` | Forces power to 0.0 % and state to OFF. |
 
 ### `output::OutputManager`
@@ -210,18 +199,18 @@ void app_main() {
 
 The component includes 100 % automated test coverage in [`test/test_output.cpp`](test/test_output.cpp):
 
-1. **`test_burst_fire_zero`**: Confirms 0 % power yields 0 ms ON, 1000 ms OFF, state OFF.
-2. **`test_burst_fire_hundred`**: Confirms 100 % power yields 1000 ms ON, 0 ms OFF, state ON.
-3. **`test_burst_fire_clamping`**: Confirms power inputs are clamped to `[0.0, 100.0]`.
-4. **`test_burst_fire_window_clamping`**: Confirms window duration is clamped to `[500, 4000]` ms.
-5. **`test_burst_fire_timing_calc`**: Verifies exact duty cycle math (e.g. 30 % = 300 ms ON, 700 ms OFF).
-6. **`test_burst_fire_reset`**: Verifies reset immediately clears power and state to OFF.
+1. **`test_ssr_modulator_zero`**: Confirms 0 % power yields 0 permille and state OFF.
+2. **`test_ssr_modulator_hundred`**: Confirms 100 % power yields 1000 permille and continuous state ON.
+3. **`test_ssr_modulator_clamping`**: Confirms power inputs are clamped to `[0.0, 100.0]`.
+4. **`test_ssr_modulator_mains_frequency`**: Confirms `50 Hz` (`40 ms`) and `60 Hz` (`50 ms`) slot durations.
+5. **`test_ssr_modulator_bresenham_distribution`**: Verifies exact Bresenham duty cycle distribution (`50 %`, `25 %`, `1 %`).
+6. **`test_ssr_modulator_reset`**: Verifies reset immediately clears power and state to OFF.
 7. **`test_output_safety_inhibit`**: Confirms `setInhibit(true)` strictly suppresses SSR states.
 8. **`test_output_simulation_mode`**: Confirms simulation mode locks SSR states OFF.
 9. **`test_output_auxiliary_channels`**: Validates Fan, Lamp, and Buzzer state toggling.
 10. **`test_output_channel_polarity`**: Verifies dynamic active-HIGH / active-LOW polarity reconfiguration.
-11. **`test_burst_fire_nan_safety`**: Confirms IEEE 754 NaN inputs are safely rejected, defaulting to 0 % power without runaway.
-12. **`test_burst_fire_inf_safety`**: Confirms positive and negative IEEE 754 Infinity inputs are safely rejected to 0 % power.
+11. **`test_ssr_modulator_nan_safety`**: Confirms IEEE 754 NaN inputs are safely rejected, defaulting to 0 % power without runaway.
+12. **`test_ssr_modulator_inf_safety`**: Confirms positive and negative IEEE 754 Infinity inputs are safely rejected to 0 % power.
 13. **`test_output_system_config_validation`**: Verifies `OutputSystemConfig::validate()` detects PSRAM pin conflicts (GPIO 35-42) and pin collisions.
 14. **`test_output_manager_begin_lifecycle`**: Verifies safe hardware output initialization and verified default OFF state.
 15. **`test_output_channel_polarity_all_channels`**: Verifies polarity reconfiguration and immediate physical pin level refresh across all channels.
@@ -234,7 +223,7 @@ Defined in [`CMakeLists.txt`](CMakeLists.txt):
 
 ```cmake
 idf_component_register(
-    SRCS "output_manager.cpp" "burst_fire.cpp"
+    SRCS "output_manager.cpp" "ssr_modulator.cpp" "buzzer_player.cpp"
     INCLUDE_DIRS "include"
     REQUIRES config driver esp_driver_gpio esp_timer
     PRIV_REQUIRES log

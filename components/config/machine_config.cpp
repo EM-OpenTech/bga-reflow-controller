@@ -394,18 +394,14 @@ ValidationResult MachineSettings::validate() const {
                                     UintRangeRule{.val = faultStreakLimit,
                                                   .min = Limits::MIN_FAULT_STREAK,
                                                   .max = Limits::MAX_FAULT_STREAK,
-                                                  .errorMsg = "Fault streak limit out of range (1..20)"},
-                                    UintRangeRule{.val = topBurstWindowMs,
-                                                  .min = Limits::MIN_BURST_WINDOW_MS,
-                                                  .max = Limits::MAX_BURST_WINDOW_MS,
-                                                  .errorMsg = "Top burst window out of range (500..4000ms)"},
-                                    UintRangeRule{.val = bottomBurstWindowMs,
-                                                  .min = Limits::MIN_BURST_WINDOW_MS,
-                                                  .max = Limits::MAX_BURST_WINDOW_MS,
-                                                  .errorMsg = "Bottom burst window out of range (500..4000ms)"}};
+                                                  .errorMsg = "Fault streak limit out of range (1..20)"}};
 
     if (!checkUintRules(timingRules, res)) {
         return res;
+    }
+
+    if (mainsFrequencyHz != 50U && mainsFrequencyHz != 60U) {
+        return {.valid = false, .errorMessage = "Mains frequency must be 50 Hz or 60 Hz"};
     }
 
     // 5. Default PID Gains Boundary Table

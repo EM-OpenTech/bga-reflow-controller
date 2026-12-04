@@ -33,7 +33,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "fsm/reflow_fsm.hpp"
-#include "output/burst_fire.hpp"
+#include "output/ssr_modulator.hpp"
 #include "pid/pid_controller.hpp"
 #include "safety/safety_watchdog.hpp"
 #include "sensor/max31856.hpp"
@@ -61,8 +61,8 @@ struct ControlTaskContext {
     sim::ThermalSimulator& simulator;
     pid::PIDController& topPid;
     pid::PIDController& bottomPid;
-    output::BurstFire& topBurst;
-    output::BurstFire& bottomBurst;
+    output::SsrModulator& topModulator;
+    output::SsrModulator& bottomModulator;
     safety::SafetyWatchdog& safety;
     fsm::ReflowFSM& fsm;
     SensorMailbox& sensorMailbox;

@@ -17,34 +17,34 @@
  */
 
 /**
- * @file burstfire_task.cpp
- * @brief Implementation of Core 1 100 Hz SSR Burst-Fire Modulation Task.
+ * @file ssr_modulator_task.cpp
+ * @brief Implementation of Core 1 100 Hz SSR DZC Modulation Task.
  *
- * Advances window time accumulators and modulates GPIO SSR gates synchronously.
+ * Advances DZC Bresenham slot accumulators and modulates GPIO SSR gates synchronously.
  *
  * @copyright Copyright (C) 2026 EM-OpenTech, AGPL-3.0-or-later
  * @see https://github.com/EM-OpenTech/bga-reflow-controller
  */
 
-#include "tasks/burstfire_task.hpp"
+#include "tasks/ssr_modulator_task.hpp"
 #include "esp_log.h"
 #include "esp_task_wdt.h"
-#include "output/burst_fire.hpp"
 #include "output/output_manager.hpp"
+#include "output/ssr_modulator.hpp"
 
 namespace app {
 
 namespace {
-constexpr const char* TAG = "BurstFireTask";
+constexpr const char* TAG = "SsrModTask";
 } // namespace
 
 // ============================================================================
-// Core 1 High-Frequency Burst-Fire SSR PWM Task Loop (100 Hz)
+// Core 1 High-Frequency SSR DZC Modulation Task Loop (100 Hz)
 // ============================================================================
 
-void burstfireTask(void* pvParameters) {
-    auto* ctx = static_cast<BurstfireTaskContext*>(pvParameters);
-    ESP_LOGI(TAG, "BurstFire Task started on Core %d (Priority %d, Period: 10 ms)", xPortGetCoreID(),
+void ssrModulatorTask(void* pvParameters) {
+    auto* ctx = static_cast<SsrModulatorTaskContext*>(pvParameters);
+    ESP_LOGI(TAG, "SSR Modulator Task started on Core %d (Priority %d, Period: 10 ms)", xPortGetCoreID(),
              static_cast<int>(uxTaskPriorityGet(nullptr)));
 
     // Register with ESP-IDF Task Watchdog Timer
@@ -56,13 +56,13 @@ void burstfireTask(void* pvParameters) {
     while (true) {
         esp_task_wdt_reset();
 
-        // 1. Advance Burst-Fire PWM Windows
-        ctx->topBurst.update();
-        ctx->bottomBurst.update();
+        // 1. Advance DZC Bresenham Slots
+        ctx->topModulator.update();
+        ctx->bottomModulator.update();
 
         // 2. Drive Solid State Relay Hardware Outputs
-        bool topSsrOn = ctx->topBurst.getState();
-        bool botSsrOn = ctx->bottomBurst.getState();
+        const bool topSsrOn = ctx->topModulator.getState();
+        const bool botSsrOn = ctx->bottomModulator.getState();
 
         ctx->outputs.setSsrTop(topSsrOn);
         ctx->outputs.setSsrBottom(botSsrOn);

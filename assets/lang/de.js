@@ -198,8 +198,9 @@ window.LANG = {
     "settings.lbl_fan_duration": "Min. Lüfter-Kühldauer (s, 0 = Aus)",
 
     "settings.sg_ssr": "Heizungs-Ausgang & SSR-Modulation",
-    "settings.lbl_burst_top": "Top-Heizung PWM-Fenster (ms)",
-    "settings.lbl_burst_bottom": "Bottom-Heizung PWM-Fenster (ms)",
+    "settings.lbl_mains_freq": "Netzfrequenz (DZC-Takt)",
+    "settings.opt_mains_50hz": "50 Hz (EU / 40 ms Vollwellen-DZC)",
+    "settings.opt_mains_60hz": "60 Hz (US / 50 ms Vollwellen-DZC)",
 
     "settings.sg_pid": "PID-Regelung & Interpolation",
     "settings.lbl_pid_lib_enabled": "PID-Bibliothek Interpolation",
@@ -337,8 +338,6 @@ window.LANG = {
     "val.settle_range": "Beruhigungszeit muss zwischen {{min}}s und {{max}}s liegen (Eingegeben: {{val}}s).",
     "val.fan_delay_range": "Lüfter-Verzögerung muss zwischen {{min}}s und {{max}}s liegen (Eingegeben: {{val}}s).",
     "val.fan_dur_range": "Lüfter-Dauer muss zwischen {{min}}s und {{max}}s liegen (Eingegeben: {{val}}s).",
-    "val.burst_top_range": "Top Burst-Fenster muss zwischen {{min}}ms und {{max}}ms liegen (Eingegeben: {{val}}ms).",
-    "val.burst_bot_range": "Bottom Burst-Fenster muss zwischen {{min}}ms und {{max}}ms liegen (Eingegeben: {{val}}ms).",
     "val.alpha_range": "EMA Filter-Alpha muss zwischen {{min}} und {{max}} liegen (Eingegeben: {{val}}).",
     "val.cj_offset_range": "CJ-Offset muss zwischen {{min}}°C und {{max}}°C liegen (Eingegeben: {{val}}°C).",
     "val.tc_offset_range": "TC-Offset muss zwischen {{min}}°C und {{max}}°C liegen (Eingegeben: {{val}}°C).",

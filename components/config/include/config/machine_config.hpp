@@ -112,10 +112,6 @@ inline constexpr float MAX_TC_OFFSET = 20.0f;   ///< Max thermocouple calibratio
 inline constexpr uint8_t MIN_MEDIAN_WINDOW = 3; ///< Min median filter window size (samples)
 inline constexpr uint8_t MAX_MEDIAN_WINDOW = 5; ///< Max median filter window size (samples)
 
-// SSR Burst-Fire Windows (ms)
-inline constexpr uint32_t MIN_BURST_WINDOW_MS = 500;   ///< Min SSR burst window (ms)
-inline constexpr uint32_t MAX_BURST_WINDOW_MS = 20000; ///< Max SSR burst window (ms)
-
 // PID Gains (Global Defaults)
 inline constexpr float MIN_PID_KP = 0.0f;   ///< Min Kp
 inline constexpr float MAX_PID_KP = 100.0f; ///< Max Kp
@@ -327,11 +323,10 @@ struct MachineSettings {
     float bottomTcOffset = 0.0f; ///< Bottom thermocouple calibration offset (°C, ±20.0)
 
     // ========================================================================
-    // SSR BURST-FIRE WINDOWS
-    // Consumed by: output::BurstFire
+    // SSR DZC MODULATION
+    // Consumed by: output::SsrModulator
     // ========================================================================
-    uint32_t topBurstWindowMs = 1000;    ///< Top SSR Burst-Fire time window (ms)
-    uint32_t bottomBurstWindowMs = 1000; ///< Bottom SSR Burst-Fire time window (ms)
+    uint8_t mainsFrequencyHz = 50; ///< AC mains frequency in Hz (50 -> 40 ms DZC slot, 60 -> 50 ms DZC slot)
 
     // ========================================================================
     // PID PARAMETERS

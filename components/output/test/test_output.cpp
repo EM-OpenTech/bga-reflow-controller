@@ -35,76 +35,115 @@
  * @see https://github.com/EM-OpenTech/bga-reflow-controller
  */
 
-#include "output/burst_fire.hpp"
 #include "output/buzzer_player.hpp"
 #include "output/output_manager.hpp"
+#include "output/ssr_modulator.hpp"
 #include "unity.h"
 #include <limits>
 
 // 1. Zero Power Test
-static void test_burst_fire_zero() {
-    output::BurstFire bf(1000);
-    bf.begin(1000);
-    bf.setPower(0.0f);
-    TEST_ASSERT_FLOAT_WITHIN(0.01f, 0.0f, bf.getPower());
-    bf.update();
-    TEST_ASSERT_FALSE(bf.getState());
-    TEST_ASSERT_EQUAL_UINT32(0, bf.getOnTimeMs());
-    TEST_ASSERT_EQUAL_UINT32(1000, bf.getOffTimeMs());
+static void test_ssr_modulator_zero() {
+    output::SsrModulator mod;
+    mod.begin(50U, 0U);
+    mod.setPower(0.0f);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 0.0f, mod.getPower());
+    TEST_ASSERT_EQUAL_UINT16(0U, mod.getTargetPermille());
+    const uint64_t baseUs = static_cast<uint64_t>(esp_timer_get_time()) + 100'000ULL;
+    mod.updateAtUs(baseUs);
+    TEST_ASSERT_FALSE(mod.getState());
 }
 
 // 2. Full Power Test
-static void test_burst_fire_hundred() {
-    output::BurstFire bf(1000);
-    bf.begin(1000);
-    bf.setPower(100.0f);
-    TEST_ASSERT_FLOAT_WITHIN(0.01f, 100.0f, bf.getPower());
-    bf.update();
-    TEST_ASSERT_TRUE(bf.getState());
-    TEST_ASSERT_EQUAL_UINT32(1000, bf.getOnTimeMs());
-    TEST_ASSERT_EQUAL_UINT32(0, bf.getOffTimeMs());
+static void test_ssr_modulator_hundred() {
+    output::SsrModulator mod;
+    mod.begin(50U, 0U);
+    mod.setPower(100.0f);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 100.0f, mod.getPower());
+    TEST_ASSERT_EQUAL_UINT16(1000U, mod.getTargetPermille());
+    const uint64_t baseUs = static_cast<uint64_t>(esp_timer_get_time()) + 100'000ULL;
+    mod.updateAtUs(baseUs);
+    TEST_ASSERT_TRUE(mod.getState());
 }
 
 // 3. Power Clamping Test
-static void test_burst_fire_clamping() {
-    output::BurstFire bf(1000);
-    bf.setPower(-25.0f);
-    TEST_ASSERT_FLOAT_WITHIN(0.01f, 0.0f, bf.getPower());
-    bf.setPower(150.0f);
-    TEST_ASSERT_FLOAT_WITHIN(0.01f, 100.0f, bf.getPower());
+static void test_ssr_modulator_clamping() {
+    output::SsrModulator mod;
+    mod.setPower(-25.0f);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 0.0f, mod.getPower());
+    TEST_ASSERT_EQUAL_UINT16(0U, mod.getTargetPermille());
+    mod.setPower(150.0f);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 100.0f, mod.getPower());
+    TEST_ASSERT_EQUAL_UINT16(1000U, mod.getTargetPermille());
 }
 
-// 4. Window Clamping Test
-static void test_burst_fire_window_clamping() {
-    output::BurstFire bf(50); // Below MIN_BURST_WINDOW_MS (500 ms)
-    TEST_ASSERT_EQUAL_UINT32(output::MIN_BURST_WINDOW_MS, bf.getWindowMs());
+// 4. Mains Frequency Slot Duration Test (50 Hz -> 40 ms, 60 Hz -> 50 ms)
+static void test_ssr_modulator_mains_frequency() {
+    output::SsrModulator mod(50U);
+    TEST_ASSERT_EQUAL_UINT8(50U, mod.getMainsFrequencyHz());
+    TEST_ASSERT_EQUAL_UINT64(output::DZC_SLOT_50HZ_US, mod.getSlotDurationUs());
 
-    bf.setWindowMs(25000); // Above MAX_BURST_WINDOW_MS (4000 ms)
-    TEST_ASSERT_EQUAL_UINT32(output::MAX_BURST_WINDOW_MS, bf.getWindowMs());
+    mod.setMainsFrequencyHz(60U);
+    TEST_ASSERT_EQUAL_UINT8(60U, mod.getMainsFrequencyHz());
+    TEST_ASSERT_EQUAL_UINT64(output::DZC_SLOT_60HZ_US, mod.getSlotDurationUs());
+
+    // Invalid frequency falls back to 50 Hz
+    mod.setMainsFrequencyHz(45U);
+    TEST_ASSERT_EQUAL_UINT8(50U, mod.getMainsFrequencyHz());
+    TEST_ASSERT_EQUAL_UINT64(output::DZC_SLOT_50HZ_US, mod.getSlotDurationUs());
 }
 
-// 5. Timing Calculation Test
-static void test_burst_fire_timing_calc() {
-    output::BurstFire bf(1000);
-    bf.setPower(30.0f);
-    TEST_ASSERT_EQUAL_UINT32(300, bf.getOnTimeMs());
-    TEST_ASSERT_EQUAL_UINT32(700, bf.getOffTimeMs());
+// 5. Bresenham PDM Distribution Test (50%, 25%, 1%)
+static void test_ssr_modulator_bresenham_distribution() {
+    output::SsrModulator mod;
+    mod.begin(50U, 0U);
+    uint64_t tUs = static_cast<uint64_t>(esp_timer_get_time());
 
-    bf.setPower(75.5f);
-    TEST_ASSERT_EQUAL_UINT32(755, bf.getOnTimeMs());
-    TEST_ASSERT_EQUAL_UINT32(245, bf.getOffTimeMs());
+    // 50% -> alternating 0, 1, 0, 1
+    mod.setPower(50.0f);
+    int onCount50 = 0;
+    for (int i = 0; i < 10; ++i) {
+        tUs += output::DZC_SLOT_50HZ_US;
+        mod.updateAtUs(tUs);
+        onCount50 += mod.getState() ? 1 : 0;
+    }
+    TEST_ASSERT_EQUAL_INT(5, onCount50);
+
+    // 25% -> 1 ON in every 4 slots
+    mod.begin(50U, 0U);
+    tUs = static_cast<uint64_t>(esp_timer_get_time());
+    mod.setPower(25.0f);
+    int onCount25 = 0;
+    for (int i = 0; i < 20; ++i) {
+        tUs += output::DZC_SLOT_50HZ_US;
+        mod.updateAtUs(tUs);
+        onCount25 += mod.getState() ? 1 : 0;
+    }
+    TEST_ASSERT_EQUAL_INT(5, onCount25);
+
+    // 1% (10 permille) -> 1 ON in 100 slots (no minimum-pulse cutoff!)
+    mod.begin(50U, 0U);
+    tUs = static_cast<uint64_t>(esp_timer_get_time());
+    mod.setPower(1.0f);
+    int onCount1 = 0;
+    for (int i = 0; i < 100; ++i) {
+        tUs += output::DZC_SLOT_50HZ_US;
+        mod.updateAtUs(tUs);
+        onCount1 += mod.getState() ? 1 : 0;
+    }
+    TEST_ASSERT_EQUAL_INT(1, onCount1);
 }
 
 // 6. Controller Reset Test
-static void test_burst_fire_reset() {
-    output::BurstFire bf(1000);
-    bf.setPower(60.0f);
-    bf.update();
-    TEST_ASSERT_FLOAT_WITHIN(0.01f, 60.0f, bf.getPower());
+static void test_ssr_modulator_reset() {
+    output::SsrModulator mod;
+    mod.begin(50U, 0U);
+    mod.setPower(100.0f);
+    mod.updateAtUs(static_cast<uint64_t>(esp_timer_get_time()) + output::DZC_SLOT_50HZ_US);
+    TEST_ASSERT_TRUE(mod.getState());
 
-    bf.reset();
-    TEST_ASSERT_FLOAT_WITHIN(0.01f, 0.0f, bf.getPower());
-    TEST_ASSERT_FALSE(bf.getState());
+    mod.reset();
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 0.0f, mod.getPower());
+    TEST_ASSERT_FALSE(mod.getState());
 }
 
 // 7. Safety Inhibit Lockout Test
@@ -189,42 +228,39 @@ static void test_output_simulation_mode() {
     TEST_ASSERT_TRUE(out.getSsrBottomState());
 }
 
-// 11. BurstFire NaN Safety Test
-static void test_burst_fire_nan_safety() {
-    output::BurstFire bf(1000);
-    bf.begin(1000);
-    bf.setPower(50.0f);
-    TEST_ASSERT_FLOAT_WITHIN(0.01f, 50.0f, bf.getPower());
+// 11. SsrModulator NaN Safety Test
+static void test_ssr_modulator_nan_safety() {
+    output::SsrModulator mod;
+    mod.begin(50U, 0U);
+    mod.setPower(50.0f);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 50.0f, mod.getPower());
 
-    // Inject IEEE 754 quiet_NaN -> must force power to 0.0% to prevent thermal runaway
-    float qnan = std::numeric_limits<float>::quiet_NaN();
-    bf.setPower(qnan);
-    TEST_ASSERT_FLOAT_WITHIN(0.01f, 0.0f, bf.getPower());
-    bf.update();
-    TEST_ASSERT_FALSE(bf.getState());
-    TEST_ASSERT_EQUAL_UINT32(0, bf.getOnTimeMs());
+    // Inject IEEE 754 quiet_NaN -> must force power to 0.0% immediately
+    const float qnan = std::numeric_limits<float>::quiet_NaN();
+    mod.setPower(qnan);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 0.0f, mod.getPower());
+    mod.updateAtUs(static_cast<uint64_t>(esp_timer_get_time()) + output::DZC_SLOT_50HZ_US);
+    TEST_ASSERT_FALSE(mod.getState());
 }
 
-// 12. BurstFire Infinity Safety Test
-static void test_burst_fire_inf_safety() {
-    output::BurstFire bf(1000);
-    bf.begin(1000);
-    bf.setPower(50.0f);
-    TEST_ASSERT_FLOAT_WITHIN(0.01f, 50.0f, bf.getPower());
+// 12. SsrModulator Infinity Safety Test
+static void test_ssr_modulator_inf_safety() {
+    output::SsrModulator mod;
+    mod.begin(50U, 0U);
+    mod.setPower(50.0f);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 50.0f, mod.getPower());
 
-    // Inject IEEE 754 positive infinity -> must force power to 0.0%
-    float posInf = std::numeric_limits<float>::infinity();
-    bf.setPower(posInf);
-    TEST_ASSERT_FLOAT_WITHIN(0.01f, 0.0f, bf.getPower());
-    bf.update();
-    TEST_ASSERT_FALSE(bf.getState());
+    const float posInf = std::numeric_limits<float>::infinity();
+    mod.setPower(posInf);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 0.0f, mod.getPower());
+    mod.updateAtUs(static_cast<uint64_t>(esp_timer_get_time()) + output::DZC_SLOT_50HZ_US);
+    TEST_ASSERT_FALSE(mod.getState());
 
-    // Inject IEEE 754 negative infinity -> must force power to 0.0%
-    float negInf = -std::numeric_limits<float>::infinity();
-    bf.setPower(negInf);
-    TEST_ASSERT_FLOAT_WITHIN(0.01f, 0.0f, bf.getPower());
-    bf.update();
-    TEST_ASSERT_FALSE(bf.getState());
+    const float negInf = -std::numeric_limits<float>::infinity();
+    mod.setPower(negInf);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 0.0f, mod.getPower());
+    mod.updateAtUs(static_cast<uint64_t>(esp_timer_get_time()) + (2ULL * output::DZC_SLOT_50HZ_US));
+    TEST_ASSERT_FALSE(mod.getState());
 }
 
 // 13. Output System Configuration Validation Test
@@ -340,67 +376,35 @@ static void test_output_buzzer_patterns() {
     TEST_ASSERT_FALSE(out.getBuzzerState());
 }
 
-// 17. Window Latch & Anti-Chatter Test
-static void test_burst_fire_window_latch_anti_chatter() {
-    output::BurstFire bf(1000);
-    bf.begin(1000);
+// 17. Phase Staggering Test (Top 0 vs Bottom 500 permille at 50% never overlap)
+static void test_ssr_modulator_phase_staggering() {
+    output::SsrModulator top;
+    output::SsrModulator bottom;
+    top.begin(50U, 0U);
+    bottom.begin(50U, output::DZC_PHASE_STAGGER_HALF);
 
-    // 1. Start with 20% power (200 ms ON, 800 ms OFF)
-    bf.setPower(20.0f);
-    bf.update();
-    TEST_ASSERT_TRUE(bf.getState());
-    TEST_ASSERT_FLOAT_WITHIN(0.01f, 20.0f, bf.getActivePower());
+    top.setPower(50.0f);
+    bottom.setPower(50.0f);
 
-    // 2. Mid-window power increase: requested updates, but active power stays latched at 20%
-    bf.setPower(60.0f);
-    TEST_ASSERT_FLOAT_WITHIN(0.01f, 60.0f, bf.getPower());
-    TEST_ASSERT_FLOAT_WITHIN(0.01f, 20.0f, bf.getActivePower());
-
-    // 3. Immediate fail-safe cutoff on 0.0% request: active power and state must drop immediately
-    bf.setPower(0.0f);
-    TEST_ASSERT_FLOAT_WITHIN(0.01f, 0.0f, bf.getActivePower());
-    TEST_ASSERT_FALSE(bf.getState());
+    uint64_t tUs = static_cast<uint64_t>(esp_timer_get_time());
+    for (int i = 0; i < 10; ++i) {
+        tUs += output::DZC_SLOT_50HZ_US;
+        top.updateAtUs(tUs);
+        bottom.updateAtUs(tUs);
+        TEST_ASSERT_TRUE(top.getState() != bottom.getState());
+    }
 }
 
-// 18. Minimum Pulse Deadband Test (20 ms AC Full-Wave Threshold)
-static void test_burst_fire_minimum_pulse_deadband() {
-    // 1. Below 20 ms threshold (0.5% of 1000 ms = 5 ms, 1.5% = 15 ms) -> cut off to 0.0%
-    {
-        output::BurstFire bf(1000);
-        bf.begin(1000);
-        bf.setPower(0.5f);
-        TEST_ASSERT_FLOAT_WITHIN(0.01f, 0.0f, bf.getPower());
-        bf.update();
-        TEST_ASSERT_FALSE(bf.getState());
-        TEST_ASSERT_EQUAL_UINT32(0, bf.getOnTimeMs());
-    }
-    {
-        output::BurstFire bf(1000);
-        bf.begin(1000);
-        bf.setPower(1.5f);
-        TEST_ASSERT_FLOAT_WITHIN(0.01f, 0.0f, bf.getPower());
-        bf.update();
-        TEST_ASSERT_FALSE(bf.getState());
-        TEST_ASSERT_EQUAL_UINT32(0, bf.getOnTimeMs());
-    }
+// 18. Immediate Zero Cutoff Test
+static void test_ssr_modulator_immediate_zero_cutoff() {
+    output::SsrModulator mod;
+    mod.begin(50U, 0U);
+    mod.setPower(100.0f);
+    mod.updateAtUs(static_cast<uint64_t>(esp_timer_get_time()) + output::DZC_SLOT_50HZ_US);
+    TEST_ASSERT_TRUE(mod.getState());
 
-    // 2. Exactly at or above 20 ms threshold (2.0% of 1000 ms = 20 ms, 3.0% = 30 ms) -> allowed
-    {
-        output::BurstFire bf(1000);
-        bf.begin(1000);
-        bf.setPower(2.0f);
-        TEST_ASSERT_FLOAT_WITHIN(0.01f, 2.0f, bf.getPower());
-        bf.update();
-        TEST_ASSERT_TRUE(bf.getState());
-        TEST_ASSERT_EQUAL_UINT32(20, bf.getOnTimeMs());
-    }
-    {
-        output::BurstFire bf(1000);
-        bf.begin(1000);
-        bf.setPower(3.0f);
-        TEST_ASSERT_FLOAT_WITHIN(0.01f, 3.0f, bf.getPower());
-        TEST_ASSERT_EQUAL_UINT32(30, bf.getOnTimeMs());
-    }
+    mod.setPower(0.0f);
+    TEST_ASSERT_FALSE(mod.getState());
 }
 
 // ============================================================================
@@ -408,22 +412,22 @@ static void test_burst_fire_minimum_pulse_deadband() {
 // ============================================================================
 
 void run_output_tests() {
-    RUN_TEST(test_burst_fire_zero);
-    RUN_TEST(test_burst_fire_hundred);
-    RUN_TEST(test_burst_fire_clamping);
-    RUN_TEST(test_burst_fire_window_clamping);
-    RUN_TEST(test_burst_fire_timing_calc);
-    RUN_TEST(test_burst_fire_reset);
+    RUN_TEST(test_ssr_modulator_zero);
+    RUN_TEST(test_ssr_modulator_hundred);
+    RUN_TEST(test_ssr_modulator_clamping);
+    RUN_TEST(test_ssr_modulator_mains_frequency);
+    RUN_TEST(test_ssr_modulator_bresenham_distribution);
+    RUN_TEST(test_ssr_modulator_reset);
     RUN_TEST(test_output_safety_inhibit);
     RUN_TEST(test_output_simulation_mode);
     RUN_TEST(test_output_auxiliary_channels);
     RUN_TEST(test_output_channel_polarity);
-    RUN_TEST(test_burst_fire_nan_safety);
-    RUN_TEST(test_burst_fire_inf_safety);
+    RUN_TEST(test_ssr_modulator_nan_safety);
+    RUN_TEST(test_ssr_modulator_inf_safety);
     RUN_TEST(test_output_system_config_validation);
     RUN_TEST(test_output_manager_begin_lifecycle);
     RUN_TEST(test_output_channel_polarity_all_channels);
     RUN_TEST(test_output_buzzer_patterns);
-    RUN_TEST(test_burst_fire_window_latch_anti_chatter);
-    RUN_TEST(test_burst_fire_minimum_pulse_deadband);
+    RUN_TEST(test_ssr_modulator_phase_staggering);
+    RUN_TEST(test_ssr_modulator_immediate_zero_cutoff);
 }

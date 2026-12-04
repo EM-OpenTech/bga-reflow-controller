@@ -80,8 +80,8 @@ void buildMemoryInfo(cJSON* root, const TaskHandles& handles) {
     if (handles.safetyTask) {
         cJSON_AddNumberToObject(taskHeadroom, "safety", uxTaskGetStackHighWaterMark(handles.safetyTask));
     }
-    if (handles.burstfireTask) {
-        cJSON_AddNumberToObject(taskHeadroom, "burstfire", uxTaskGetStackHighWaterMark(handles.burstfireTask));
+    if (handles.ssrModulatorTask) {
+        cJSON_AddNumberToObject(taskHeadroom, "ssrModulator", uxTaskGetStackHighWaterMark(handles.ssrModulatorTask));
     }
     if (handles.controlTask) {
         cJSON_AddNumberToObject(taskHeadroom, "control", uxTaskGetStackHighWaterMark(handles.controlTask));
@@ -173,8 +173,6 @@ void buildLimitsAndResolutions(cJSON* root) {
     cJSON_AddNumberToObject(limits, "MAX_CJ_OFFSET", ApiContext::round1(config::Limits::MAX_CJ_OFFSET));
     cJSON_AddNumberToObject(limits, "MIN_TC_OFFSET", ApiContext::round1(config::Limits::MIN_TC_OFFSET));
     cJSON_AddNumberToObject(limits, "MAX_TC_OFFSET", ApiContext::round1(config::Limits::MAX_TC_OFFSET));
-    cJSON_AddNumberToObject(limits, "MIN_BURST_WINDOW_MS", config::Limits::MIN_BURST_WINDOW_MS);
-    cJSON_AddNumberToObject(limits, "MAX_BURST_WINDOW_MS", config::Limits::MAX_BURST_WINDOW_MS);
     cJSON_AddNumberToObject(limits, "MIN_PID_KP", ApiContext::round2(config::Limits::MIN_PID_KP));
     cJSON_AddNumberToObject(limits, "MAX_PID_KP", ApiContext::round2(config::Limits::MAX_PID_KP));
     cJSON_AddNumberToObject(limits, "MIN_PID_KI", ApiContext::round3(config::Limits::MIN_PID_KI));
@@ -289,8 +287,7 @@ void parseSettingsFromRoot(const cJSON* root, config::MachineSettings& settings)
     parseFloat("topTcOffset", settings.topTcOffset, ApiContext::round1);
     parseFloat("bottomTcOffset", settings.bottomTcOffset, ApiContext::round1);
 
-    parseUint32("topBurstWindowMs", settings.topBurstWindowMs);
-    parseUint32("bottomBurstWindowMs", settings.bottomBurstWindowMs);
+    parseUint8("mainsFrequencyHz", settings.mainsFrequencyHz);
 
     parseBool("pidLibraryEnabled", settings.pidLibraryEnabled);
     parseFloat("topKp", settings.topKp, ApiContext::round2);
@@ -323,7 +320,7 @@ bool isMismatchedPidLibraryPayload(const cJSON* root) {
             cJSON_GetObjectItem(root, "holdLowTolerance") != nullptr ||
             cJSON_GetObjectItem(root, "simulationMode") != nullptr ||
             cJSON_GetObjectItem(root, "hardwareBuzzerEnabled") != nullptr ||
-            cJSON_GetObjectItem(root, "topBurstWindowMs") != nullptr);
+            cJSON_GetObjectItem(root, "mainsFrequencyHz") != nullptr);
 }
 
 bool isModificationPermitted(const fsm::ReflowFSM* fsm) {

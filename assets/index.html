@@ -1205,34 +1205,17 @@
                         </summary>
                         <div class="sg-body">
                             <div class="form-group">
-                                <label for="set-burst-top" data-lang="settings.lbl_burst_top">
-                                    Top PWM Heater Window (ms)
+                                <label for="set-mains-freq" data-lang="settings.lbl_mains_freq">
+                                    Mains Frequency (DZC Slot)
                                 </label>
-                                <input
-                                    type="number"
-                                    id="set-burst-top"
-                                    name="setBurstTop"
-                                    step="100"
-                                    min="500"
-                                    max="4000"
-                                    autocomplete="off"
-                                    autocorrect="off"
-                                />
-                            </div>
-                            <div class="form-group">
-                                <label for="set-burst-bottom" data-lang="settings.lbl_burst_bottom">
-                                    Bottom PWM Heater Window (ms)
-                                </label>
-                                <input
-                                    type="number"
-                                    id="set-burst-bottom"
-                                    name="setBurstBottom"
-                                    step="100"
-                                    min="500"
-                                    max="4000"
-                                    autocomplete="off"
-                                    autocorrect="off"
-                                />
+                                <select id="set-mains-freq" name="setMainsFreq">
+                                    <option value="50" data-lang="settings.opt_mains_50hz">
+                                        50 Hz (EU / 40 ms Full-Wave DZC)
+                                    </option>
+                                    <option value="60" data-lang="settings.opt_mains_60hz">
+                                        60 Hz (US / 50 ms Full-Wave DZC)
+                                    </option>
+                                </select>
                             </div>
                         </div>
                     </details>

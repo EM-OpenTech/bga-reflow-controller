@@ -35,10 +35,10 @@
 #include "esp_ota_ops.h"
 #include "esp_system.h"
 #include "esp_timer.h"
-#include "tasks/burstfire_task.hpp"
 #include "tasks/control_task.hpp"
 #include "tasks/input_task.hpp"
 #include "tasks/safety_task.hpp"
+#include "tasks/ssr_modulator_task.hpp"
 #include "tasks/web_task.hpp"
 #include "web/fsm_command_queue.hpp"
 
@@ -196,14 +196,14 @@ AppController::AppController()
                           _simulator,
                           _topPid,
                           _bottomPid,
-                          _topBurst,
-                          _bottomBurst,
+                          _topModulator,
+                          _bottomModulator,
                           _safety,
                           _fsm,
                           _sensorMailbox,
                           [](void* owner) { static_cast<AppController*>(owner)->applySettingsToSubsystems(); },
                           this},
-      _burstfireTaskContext{_topBurst, _bottomBurst, _outputs}, _webTaskContext{_context, _webServer},
+      _ssrModulatorTaskContext{_topModulator, _bottomModulator, _outputs}, _webTaskContext{_context, _webServer},
       _inputTaskContext{_inputs, _safety, _context, _storage, _fsm} {}
 
 void AppController::applySettingsToSubsystems() {
@@ -212,8 +212,8 @@ void AppController::applySettingsToSubsystems() {
         _bottomPid.setTunings(_settings.bottomKp, _settings.bottomKi, _settings.bottomKd);
     }
 
-    _topBurst.setWindowMs(_settings.topBurstWindowMs);
-    _bottomBurst.setWindowMs(_settings.bottomBurstWindowMs);
+    _topModulator.setMainsFrequencyHz(_settings.mainsFrequencyHz);
+    _bottomModulator.setMainsFrequencyHz(_settings.mainsFrequencyHz);
 
     _topSensor.applyConfig(
         makeSensorConfig(_settings.topCjOffset, _settings.topTcOffset, _settings.topTcType, _settings));
@@ -417,8 +417,8 @@ bool AppController::begin() {
     _bottomPid.begin();
     _topPid.setTunings(_settings.topKp, _settings.topKi, _settings.topKd);
     _bottomPid.setTunings(_settings.bottomKp, _settings.bottomKi, _settings.bottomKd);
-    _topBurst.begin(_settings.topBurstWindowMs);
-    _bottomBurst.begin(_settings.bottomBurstWindowMs);
+    _topModulator.begin(_settings.mainsFrequencyHz, 0U);
+    _bottomModulator.begin(_settings.mainsFrequencyHz, output::DZC_PHASE_STAGGER_HALF);
 
     _safety.updateConfig(makeSafetyConfig(_settings));
     _safety.begin();
@@ -443,9 +443,9 @@ void AppController::startTasks() {
     // Priority 10: Safety Watchdog (20 Hz / 50ms)
     xTaskCreatePinnedToCore(safetyTask, "safety_task", 4096, &_safetyTaskContext, 10, &_taskHandles.safetyTask, 1);
 
-    // Priority 8: High-Frequency SSR Burst-Fire Modulation (100 Hz / 10ms)
-    xTaskCreatePinnedToCore(burstfireTask, "burstfire_task", 4096, &_burstfireTaskContext, 8,
-                            &_taskHandles.burstfireTask, 1);
+    // Priority 8: High-Frequency SSR DZC Modulation (100 Hz / 10ms)
+    xTaskCreatePinnedToCore(ssrModulatorTask, "ssr_mod_task", 4096, &_ssrModulatorTaskContext, 8,
+                            &_taskHandles.ssrModulatorTask, 1);
 
     // Priority 7: Synchronous Control Loop (5 Hz / 200ms)
     xTaskCreatePinnedToCore(controlTask, "control_task", 8192, &_controlTaskContext, 7, &_taskHandles.controlTask, 1);

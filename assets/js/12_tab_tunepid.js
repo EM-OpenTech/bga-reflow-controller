@@ -526,7 +526,7 @@ function validatePidLibraryPayload(data) {
     if (
         data.maxTempTop !== undefined ||
         data.holdLowTolerance !== undefined ||
-        data.topBurstWindowMs !== undefined
+        data.mainsFrequencyHz !== undefined
     ) {
         return {
             valid: false,

@@ -425,11 +425,11 @@ void controlTask(void* pvParameters) {
             ctx->bottomPid.reset();
         }
 
-        ctx->topBurst.setPower(topPower);
-        ctx->bottomBurst.setPower(botPower);
+        ctx->topModulator.setPower(topPower);
+        ctx->bottomModulator.setPower(botPower);
 
-        bool topSsrOn = ctx->topBurst.getState();
-        bool botSsrOn = ctx->bottomBurst.getState();
+        const bool topSsrOn = ctx->topModulator.getState();
+        const bool botSsrOn = ctx->bottomModulator.getState();
 
         // Publish synchronized atomic snapshot for safety_task (Single-Writer, lock-free)
         ctx->sensorMailbox.publish(topReading, botReading, topPower, botPower, ctx->fsm.getTopSetpoint(),
