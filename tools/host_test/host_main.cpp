@@ -35,6 +35,8 @@ void tearDown() {}
 #ifndef ESP_PLATFORM
 extern const uint8_t mock_index_html_gz_start[] asm("_binary_index_html_gz_start") = {0};
 extern const uint8_t mock_index_html_gz_end[] asm("_binary_index_html_gz_end") = {0};
+extern const uint8_t mock_manual_html_gz_start[] asm("_binary_manual_html_gz_start") = {0};
+extern const uint8_t mock_manual_html_gz_end[] asm("_binary_manual_html_gz_end") = {0};
 extern const uint8_t mock_style_css_gz_start[] asm("_binary_style_css_gz_start") = {0};
 extern const uint8_t mock_style_css_gz_end[] asm("_binary_style_css_gz_end") = {0};
 extern const uint8_t mock_app_js_gz_start[] asm("_binary_app_js_gz_start") = {0};

@@ -35,6 +35,7 @@ idf_component_register(
         bootloader_support
     EMBED_FILES
         "build_assets/index.html.gz"
+        "build_assets/manual.html.gz"
         "build_assets/style.css.gz"
         "build_assets/app.js.gz"
         "build_assets/chart.min.js.gz"

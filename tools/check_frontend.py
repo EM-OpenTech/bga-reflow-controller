@@ -14,7 +14,7 @@ Automated quality guard for Web UI assets (HTML5, CSS3, ES2022+):
   5. Form Integrity: Enforces `autocomplete="off"` on machine parameters and `new-password` on Wi-Fi.
   6. Touch Action Standards: Verifies `touch-action: manipulation` on interactive elements.
   7. I18n Coverage: Ensures all UI text keys in HTML/JS have definitions in `assets/lang/de.js`.
-  8. Flash ROM Budget: Validates total gzipped payload does not exceed 165 KB.
+  8. Flash ROM Budget: Validates total gzipped payload does not exceed 170 KB.
   9. Safety Invariant: Asserts Emergency Stop button is never disabled during disconnection.
 """
 
@@ -27,7 +27,7 @@ import sys
 from pathlib import Path
 
 # Size budget in kilobytes
-MAX_GZIP_BUDGET_KB = 165.0
+MAX_GZIP_BUDGET_KB = 170.0
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 ASSETS_DIR = PROJECT_ROOT / "assets"

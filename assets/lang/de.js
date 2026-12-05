@@ -15,6 +15,7 @@ window.LANG = {
     "nav.settings": "Einstellungen",
     "nav.tunepid": "Tune PID",
     "nav.backup": "Backup",
+    "nav.manual_title": "Bedienungsanleitung & Dokumentation (Neuer Tab)",
     "nav.diagnostics": "Diagnose",
     "nav.diagnostics_title": "Diagnose-Paket herunterladen (Logs & Coredump)",
     "nav.diagnostics_confirm_title": "Diagnose herunterladen",

@@ -49,6 +49,13 @@ header {
 
 /* Navigation Tabs Group (Chart, Profile, Settings, PID Library, Autotune) */
 /* flex: 0 0 auto = never grows/shrinks – stays centered via flex:1 siblings */
+.header-nav-wrap {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+}
+
 .header-nav-tabs {
     flex: 0 0 auto;
     display: flex;
@@ -81,6 +88,33 @@ header {
     color: #ffffff;
     background: var(--accent);
     box-shadow: 0 2px 10px var(--accent-glow);
+}
+
+.nav-info-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: clamp(1.9rem, 2.6vh, 2.25rem);
+    height: clamp(1.9rem, 2.6vh, 2.25rem);
+    border-radius: 50%;
+    border: 1px solid var(--card-border);
+    background: var(--surface-2);
+    color: var(--text-muted);
+    font-family: var(--font-mono);
+    font-weight: 700;
+    font-size: clamp(0.75rem, 0.85vw, 0.85rem);
+    text-decoration: none;
+    cursor: pointer;
+    touch-action: manipulation;
+    flex-shrink: 0;
+    transition: all 0.2s ease;
+}
+
+.nav-info-btn:hover {
+    color: #ffffff;
+    background: var(--accent);
+    border-color: var(--accent);
+    box-shadow: 0 2px 8px var(--accent-glow);
 }
 
 /* Compact Diagnostics Download Button (inside status-log-dropdown header) */
@@ -335,7 +369,14 @@ header {
         gap: 0.5rem;
     }
 
-    .header-nav-tabs {
+    .header-nav-wrap {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+}
+
+.header-nav-tabs {
         overflow-x: auto;
         justify-content: flex-start;
     }

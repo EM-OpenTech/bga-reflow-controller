@@ -41,6 +41,9 @@
 extern const uint8_t index_html_gz_start[] asm("_binary_index_html_gz_start");
 extern const uint8_t index_html_gz_end[] asm("_binary_index_html_gz_end");
 
+extern const uint8_t manual_html_gz_start[] asm("_binary_manual_html_gz_start");
+extern const uint8_t manual_html_gz_end[] asm("_binary_manual_html_gz_end");
+
 extern const uint8_t style_css_gz_start[] asm("_binary_style_css_gz_start");
 extern const uint8_t style_css_gz_end[] asm("_binary_style_css_gz_end");
 
@@ -154,6 +157,13 @@ bool lookupStaticAsset(const std::string& uri, StaticAsset& asset) {
                  .end = manifest_json_gz_end,
                  .contentType = "application/manifest+json",
                  .isHtml = false};
+        return true;
+    }
+    if (uri == "/manual.html" || uri == "/manual") {
+        asset = {.start = manual_html_gz_start,
+                 .end = manual_html_gz_end,
+                 .contentType = "text/html; charset=utf-8",
+                 .isHtml = true};
         return true;
     }
     return false;

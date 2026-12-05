@@ -1175,25 +1175,31 @@ const Sound = {
 // ── Scrollable Custom Select Wrapper (max 8 visible items) ──────────────────
 const _scrollSelectClosers = [];
 
-function enhanceScrollableSelect(selectId) {
+function enhanceScrollableSelect(selectOrId, opts = {}) {
     if (typeof document === 'undefined') return;
-    const selectEl = document.getElementById(selectId);
+    const selectEl = typeof selectOrId === 'string' ? document.getElementById(selectOrId) : selectOrId;
     if (!selectEl || selectEl.dataset.scrollEnhanced === '1') return;
     selectEl.dataset.scrollEnhanced = '1';
+    const selectId = selectEl.id || '';
+    const searchable = opts.searchable !== false;
 
     const wrapper = document.createElement('div');
     wrapper.className = 'scroll-select';
 
     const trigger = document.createElement('button');
     trigger.type = 'button';
-    trigger.id = `${selectId}-trigger`;
+    if (selectId) {
+        trigger.id = `${selectId}-trigger`;
+    }
     trigger.className = 'scroll-select-trigger';
     trigger.setAttribute('aria-haspopup', 'listbox');
     trigger.setAttribute('aria-expanded', 'false');
 
-    const labelEl = document.querySelector(`label[for="${selectId}"]`);
-    if (labelEl) {
-        labelEl.setAttribute('for', trigger.id);
+    if (selectId) {
+        const labelEl = document.querySelector(`label[for="${selectId}"]`);
+        if (labelEl) {
+            labelEl.setAttribute('for', trigger.id);
+        }
     }
 
     const triggerText = document.createElement('span');
@@ -1206,12 +1212,12 @@ function enhanceScrollableSelect(selectId) {
 
     const searchWrap = document.createElement('div');
     searchWrap.className = 'scroll-select-search-wrap';
+    searchWrap.hidden = !searchable;
     const searchInput = document.createElement('input');
     searchInput.type = 'search';
     searchInput.className = 'scroll-select-search';
     searchInput.autocomplete = 'off';
-    searchInput.placeholder =
-        typeof t === 'function' ? t('profile.search_placeholder', 'Search...') : 'Search...';
+    searchInput.placeholder = t('profile.search_placeholder', 'Search...');
     searchWrap.appendChild(searchInput);
 
     const listWrap = document.createElement('div');
@@ -1219,8 +1225,7 @@ function enhanceScrollableSelect(selectId) {
 
     const emptyMsg = document.createElement('div');
     emptyMsg.className = 'scroll-select-empty';
-    emptyMsg.textContent =
-        typeof t === 'function' ? t('profile.search_empty', 'No matches') : 'No matches';
+    emptyMsg.textContent = t('profile.search_empty', 'No matches');
     emptyMsg.hidden = true;
 
     menu.appendChild(searchWrap);
@@ -1294,11 +1299,10 @@ function enhanceScrollableSelect(selectId) {
 
     const rebuildMenu = () => {
         listWrap.innerHTML = '';
-        searchInput.placeholder =
-            typeof t === 'function' ? t('profile.search_placeholder', 'Search...') : 'Search...';
-        emptyMsg.textContent =
-            typeof t === 'function' ? t('profile.search_empty', 'No matches') : 'No matches';
+        searchInput.placeholder = t('profile.search_placeholder', 'Search...');
+        emptyMsg.textContent = t('profile.search_empty', 'No matches');
         Array.from(selectEl.options).forEach(opt => {
+            if (opt.hidden) return;
             const item = document.createElement('button');
             item.type = 'button';
             item.className = 'scroll-select-option';
@@ -1391,6 +1395,14 @@ function enhanceScrollableSelect(selectId) {
             } else {
                 moveHighlight(evt.key === 'ArrowDown' ? 1 : -1);
             }
+        } else if (evt.key === 'Enter' && wrapper.classList.contains('open')) {
+            evt.preventDefault();
+            const target =
+                listWrap.querySelector('.scroll-select-option.highlighted:not([hidden]):not(:disabled)') ||
+                getVisibleOptions()[0];
+            if (target) {
+                target.click();
+            }
         }
     });
 
@@ -1408,7 +1420,9 @@ function enhanceScrollableSelect(selectId) {
             if (activeItem && typeof activeItem.scrollIntoView === 'function') {
                 activeItem.scrollIntoView({ block: 'nearest' });
             }
-            searchInput.focus();
+            if (searchable) {
+                searchInput.focus();
+            }
         }
     });
 
@@ -2050,7 +2064,7 @@ function initChart() {
                     borderWidth: 2.2,
                     pointRadius: 0,
                     pointHoverRadius: 4,
-                    tension: 0.15,
+                    tension: 0.1,
                     fill: false,
                 },
                 {
@@ -2074,7 +2088,7 @@ function initChart() {
                     borderWidth: 2.2,
                     pointRadius: 0,
                     pointHoverRadius: 4,
-                    tension: 0.15,
+                    tension: 0.1,
                     fill: false,
                 },
                 {
@@ -7562,6 +7576,9 @@ if (typeof document !== 'undefined' && typeof enhanceScrollableSelect === 'funct
     document.addEventListener('DOMContentLoaded', () => {
         enhanceScrollableSelect('chart-profile-select');
         enhanceScrollableSelect('profile-select');
+        document.querySelectorAll('select:not([data-scroll-enhanced])').forEach(sel => {
+            enhanceScrollableSelect(sel, { searchable: false });
+        });
         initGlobalKeyboardNavigation();
     });
 }

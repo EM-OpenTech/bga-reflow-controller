@@ -323,7 +323,7 @@ function initChart() {
                     borderWidth: 2.2,
                     pointRadius: 0,
                     pointHoverRadius: 4,
-                    tension: 0.15,
+                    tension: 0.1,
                     fill: false,
                 },
                 {
@@ -347,7 +347,7 @@ function initChart() {
                     borderWidth: 2.2,
                     pointRadius: 0,
                     pointHoverRadius: 4,
-                    tension: 0.15,
+                    tension: 0.1,
                     fill: false,
                 },
                 {

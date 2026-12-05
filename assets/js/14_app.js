@@ -594,6 +594,9 @@ if (typeof document !== 'undefined' && typeof enhanceScrollableSelect === 'funct
     document.addEventListener('DOMContentLoaded', () => {
         enhanceScrollableSelect('chart-profile-select');
         enhanceScrollableSelect('profile-select');
+        document.querySelectorAll('select:not([data-scroll-enhanced])').forEach(sel => {
+            enhanceScrollableSelect(sel, { searchable: false });
+        });
         initGlobalKeyboardNavigation();
     });
 }

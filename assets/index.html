@@ -30,8 +30,9 @@
                     <p>Modulares Steuerungs- &amp; Diagnosesystem / Modular Control Station</p>
                 </div>
 
-                <!-- Header Navigation Tabs: Chart, Profile, Settings, TunePID, Backup -->
-                <div class="header-nav-tabs" role="tablist" aria-label="Main Navigation">
+                <!-- Header Navigation Tabs: Chart, Profile, Settings, TunePID, Backup + Manual -->
+                <div class="header-nav-wrap">
+                    <div class="header-nav-tabs" role="tablist" aria-label="Main Navigation">
                     <button
                         id="nav-tab-chart"
                         class="nav-tab-pill active"
@@ -87,6 +88,19 @@
                     >
                         Backup
                     </button>
+                    </div>
+                    <a
+                        id="nav-btn-manual"
+                        class="nav-info-btn"
+                        href="/manual.html"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        data-lang-title="nav.manual_title"
+                        title="Documentation &amp; Manual"
+                        aria-label="Documentation &amp; Manual"
+                    >
+                        i
+                    </a>
                 </div>
 
                 <div class="system-status">

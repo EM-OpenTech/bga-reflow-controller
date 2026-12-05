@@ -294,10 +294,10 @@
     width: 130px;
     height: 6px;
     margin: 0;
-    background: rgba(255, 255, 255, 0.12);
+    background: var(--track-bg);
     border-radius: var(--radius-pill, 9999px);
     overflow: hidden;
-    border: none;
+    border: 1px solid var(--card-border);
     flex-shrink: 0;
 }
 
@@ -394,6 +394,14 @@
     z-index: 6;
     pointer-events: none;
     user-select: none;
+}
+
+@media (min-width: 2560px) and (min-height: 1300px) {
+    .hud-pid-tag {
+        font-size: 0.72rem;
+        padding: 2px 6px;
+        gap: 6px;
+    }
 }
 .hud-pid-tag .pid-item {
     display: inline-flex;

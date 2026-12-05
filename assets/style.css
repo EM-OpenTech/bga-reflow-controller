@@ -374,6 +374,13 @@ header {
 
 /* Navigation Tabs Group (Chart, Profile, Settings, PID Library, Autotune) */
 /* flex: 0 0 auto = never grows/shrinks – stays centered via flex:1 siblings */
+.header-nav-wrap {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+}
+
 .header-nav-tabs {
     flex: 0 0 auto;
     display: flex;
@@ -406,6 +413,33 @@ header {
     color: #ffffff;
     background: var(--accent);
     box-shadow: 0 2px 10px var(--accent-glow);
+}
+
+.nav-info-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: clamp(1.9rem, 2.6vh, 2.25rem);
+    height: clamp(1.9rem, 2.6vh, 2.25rem);
+    border-radius: 50%;
+    border: 1px solid var(--card-border);
+    background: var(--surface-2);
+    color: var(--text-muted);
+    font-family: var(--font-mono);
+    font-weight: 700;
+    font-size: clamp(0.75rem, 0.85vw, 0.85rem);
+    text-decoration: none;
+    cursor: pointer;
+    touch-action: manipulation;
+    flex-shrink: 0;
+    transition: all 0.2s ease;
+}
+
+.nav-info-btn:hover {
+    color: #ffffff;
+    background: var(--accent);
+    border-color: var(--accent);
+    box-shadow: 0 2px 8px var(--accent-glow);
 }
 
 /* Compact Diagnostics Download Button (inside status-log-dropdown header) */
@@ -660,7 +694,14 @@ header {
         gap: 0.5rem;
     }
 
-    .header-nav-tabs {
+    .header-nav-wrap {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+}
+
+.header-nav-tabs {
         overflow-x: auto;
         justify-content: flex-start;
     }
@@ -957,10 +998,10 @@ header {
     width: 130px;
     height: 6px;
     margin: 0;
-    background: rgba(255, 255, 255, 0.12);
+    background: var(--track-bg);
     border-radius: var(--radius-pill, 9999px);
     overflow: hidden;
-    border: none;
+    border: 1px solid var(--card-border);
     flex-shrink: 0;
 }
 
@@ -1057,6 +1098,14 @@ header {
     z-index: 6;
     pointer-events: none;
     user-select: none;
+}
+
+@media (min-width: 2560px) and (min-height: 1300px) {
+    .hud-pid-tag {
+        font-size: 0.72rem;
+        padding: 2px 6px;
+        gap: 6px;
+    }
 }
 .hud-pid-tag .pid-item {
     display: inline-flex;
@@ -1585,6 +1634,12 @@ details.sg {
 details.sg[open] {
     background: var(--surface-2);
     border-color: var(--surface-3-border);
+    overflow: visible;
+}
+
+details.sg:has(.scroll-select.open) {
+    position: relative;
+    z-index: 40;
 }
 
 .sg-header {
@@ -1771,23 +1826,24 @@ input:not([type='checkbox']):not([type='radio']):not([type='file']):not(:placeho
 
 .scroll-select-trigger {
     width: 100%;
-    min-height: clamp(1.9rem, 2.6vh, 2.2rem);
+    height: clamp(1.9rem, 2.6vh, 2.2rem);
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 0.5rem;
-    padding: 0.35rem 1.8rem 0.35rem 0.65rem;
+    padding: clamp(0.3rem, 0.6vh, 0.45rem) 1.8rem clamp(0.3rem, 0.6vh, 0.45rem)
+        clamp(0.6rem, 1vw, 0.8rem);
     background-color: var(--input-bg, var(--surface-1));
     color: var(--text-main);
-    border: 1px solid var(--surface-2-border);
+    border: 1px solid var(--card-border);
     border-radius: var(--radius-sm);
-    font-size: 0.88rem;
+    font-size: clamp(0.8rem, 0.88vw, 0.88rem);
     font-family: inherit;
     text-align: left;
     cursor: pointer;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
     background-repeat: no-repeat;
-    background-position: right 0.6rem center;
+    background-position: right 0.65rem center;
 }
 
 .scroll-select-trigger-text {
@@ -1797,6 +1853,7 @@ input:not([type='checkbox']):not([type='radio']):not([type='file']):not(:placeho
 }
 
 .chart-profile-tag .scroll-select-trigger {
+    height: auto;
     min-height: auto;
     width: auto;
     padding: 1px 16px 1px 2px;
@@ -1822,11 +1879,11 @@ input:not([type='checkbox']):not([type='radio']):not([type='file']):not(:placeho
     min-width: 100%;
     width: max-content;
     max-width: min(85vw, 320px);
-    background: var(--card-bg);
-    border: 1px solid var(--card-border);
+    background: var(--chart-bg, var(--card-bg));
+    border: 1px solid var(--surface-3-border);
     border-radius: var(--radius-sm);
     padding: 4px;
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
     z-index: 60;
     display: none;
 }
@@ -1839,6 +1896,10 @@ input:not([type='checkbox']):not([type='radio']):not([type='file']):not(:placeho
     padding: 2px 2px 6px 2px;
     border-bottom: 1px solid var(--divider);
     margin-bottom: 4px;
+}
+
+.scroll-select-search-wrap[hidden] {
+    display: none;
 }
 
 .scroll-select-search {
@@ -1897,15 +1958,22 @@ input:not([type='checkbox']):not([type='radio']):not([type='file']):not(:placeho
     font-size: 0.75rem;
 }
 
-.scroll-select-option:hover:not(:disabled),
-.scroll-select-option.highlighted:not(:disabled) {
+.scroll-select-option:not(.active):hover:not(:disabled),
+.scroll-select-option:not(.active).highlighted:not(:disabled) {
     background: var(--surface-2);
+    color: var(--text-main);
 }
 
 .scroll-select-option.active {
     background: var(--accent);
     color: #fff;
     font-weight: 600;
+}
+
+.scroll-select-option.active:hover:not(:disabled),
+.scroll-select-option.active.highlighted:not(:disabled) {
+    background: var(--accent-hover);
+    color: #fff;
 }
 
 .scroll-select-option[hidden] {
@@ -2336,6 +2404,63 @@ input:not([type='checkbox']):not([type='radio']):not([type='file']):not(:placeho
     width: auto;
     padding: 0.35rem 0.85rem;
     font-size: 0.85rem;
+}
+
+/* ── Standalone Documentation / Manual Page (/manual.html) ── */
+.manual-shell {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1.5rem;
+}
+
+.manual-card {
+    max-width: 620px;
+    width: 100%;
+    padding: 2rem;
+    background: var(--card-bg);
+    border: 1px solid var(--card-border);
+    border-radius: var(--radius-lg);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.18);
+}
+
+.manual-badge {
+    display: inline-block;
+    padding: 0.25rem 0.7rem;
+    margin-bottom: 0.9rem;
+    border-radius: var(--radius-pill);
+    background: var(--surface-2);
+    border: 1px solid var(--accent);
+    color: var(--accent);
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+}
+
+.manual-card h1 {
+    font-size: 1.4rem;
+    margin-bottom: 0.75rem;
+    color: var(--text-main);
+}
+
+.manual-lead {
+    color: var(--text-soft);
+    line-height: 1.55;
+    margin-bottom: 0.75rem;
+}
+
+.manual-note {
+    color: var(--text-muted);
+    font-size: 0.9rem;
+    line-height: 1.55;
+    margin-bottom: 1.25rem;
+}
+
+.manual-signoff {
+    font-weight: 700;
+    color: var(--accent);
 }
 
 /* ── Module: 06_backup.css ────────────────────────────────────── */
