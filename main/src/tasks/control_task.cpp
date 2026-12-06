@@ -21,7 +21,7 @@
  * @brief Implementation of Core 1 5 Hz Synchronous Control Loop Task.
  *
  * Executes SPI temperature sampling, FSM state stepping, QuickPID computation,
- * burst-fire power updates, and thread-safe SystemContext synchronization.
+ * DZC SSR power updates, and thread-safe SystemContext synchronization.
  *
  * @copyright Copyright (C) 2026 EM-OpenTech, AGPL-3.0-or-later
  * @see https://github.com/EM-OpenTech/bga-reflow-controller

@@ -40,7 +40,7 @@ namespace config {
  *
  * CROSS-REFERENCED with:
  *   - sensor::MAX31856         (max31856.hpp)        -> SPI Bus & Chip Selects
- *   - output::BurstFire        (burst_fire.hpp)      -> SSR Heater Control Outputs
+ *   - output::SsrModulator     (ssr_modulator.hpp)   -> SSR Heater Control Outputs
  *   - output::OutputManager    (output_manager.hpp)  -> Fan, Lamp, and Buzzer Actuators
  *   - input::InputManager      (input_manager.hpp)   -> Start/Stop Buttons & Manual Overrides
  */
@@ -57,7 +57,7 @@ struct PinConfig {
 
     // ========================================================================
     // HEATER CONTROL OUTPUTS (SOLID STATE RELAYS / 24V DC SSR)
-    // Consumed by: output::BurstFire / output::OutputManager
+    // Consumed by: output::SsrModulator / output::OutputManager
     // ========================================================================
     static constexpr gpio_num_t SSR_TOP = GPIO_NUM_4;    ///< Top Heating Element SSR Control Output
     static constexpr gpio_num_t SSR_BOTTOM = GPIO_NUM_5; ///< Bottom Pre-Heater SSR Control Output

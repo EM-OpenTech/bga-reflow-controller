@@ -20,7 +20,7 @@
  * @file app_controller.hpp
  * @brief Master Coordinator aggregating all system managers and controllers.
  *
- * Owns instances of sensors, actuators, PID controllers, burst-fire SSR modulators,
+ * Owns instances of sensors, actuators, PID controllers, DZC SSR modulators,
  * safety watchdog, FSM engine, storage, Wi-Fi, and HTTP/WebSocket servers.
  *
  * @copyright Copyright (C) 2026 EM-OpenTech, AGPL-3.0-or-later
@@ -86,7 +86,7 @@ public:
     [[nodiscard]] bool begin();
 
     /**
-     * @brief Spawn all 5 Dual-Core FreeRTOS tasks (Core 1: Safety, BurstFire, Control; Core 0: Input, Web).
+     * @brief Spawn all 5 Dual-Core FreeRTOS tasks (Core 1: Safety, SsrModulator, Control; Core 0: Input, Web).
      */
     void startTasks();
 

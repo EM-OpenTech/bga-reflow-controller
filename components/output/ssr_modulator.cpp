@@ -47,49 +47,49 @@ uint8_t sanitizeMainsFreq(uint8_t mainsFreqHz) {
 // ============================================================================
 
 SsrModulator::SsrModulator(uint8_t mainsFreqHz, uint16_t initialPhasePermille)
-    : _mainsFreqHz(sanitizeMainsFreq(mainsFreqHz)), _slotDurationUs(slotDurationForFreq(_mainsFreqHz)),
+    : _requestedMainsFreqHz(sanitizeMainsFreq(mainsFreqHz)),
+      _activeMainsFreqHz(_requestedMainsFreqHz.load(std::memory_order_relaxed)),
+      _slotDurationUs(slotDurationForFreq(_activeMainsFreqHz)),
       _initialPhasePermille((initialPhasePermille < DZC_FULL_SCALE) ? initialPhasePermille : 0U),
       _accumulator(_initialPhasePermille) {}
 
 void SsrModulator::begin(uint8_t mainsFreqHz, uint16_t initialPhasePermille) {
     _initialPhasePermille = (initialPhasePermille < DZC_FULL_SCALE) ? initialPhasePermille : 0U;
-    _mainsFreqHz = sanitizeMainsFreq(mainsFreqHz);
-    _slotDurationUs = slotDurationForFreq(_mainsFreqHz);
+    const uint8_t sanitized = sanitizeMainsFreq(mainsFreqHz);
+    _requestedMainsFreqHz.store(sanitized, std::memory_order_release);
+    _activeMainsFreqHz = sanitized;
+    _slotDurationUs = slotDurationForFreq(_activeMainsFreqHz);
     reset();
 }
 
 void SsrModulator::setMainsFrequencyHz(uint8_t mainsFreqHz) {
-    const uint8_t sanitized = sanitizeMainsFreq(mainsFreqHz);
-    if (_mainsFreqHz != sanitized) {
-        _mainsFreqHz = sanitized;
-        _slotDurationUs = slotDurationForFreq(_mainsFreqHz);
-        _lastSlotUs = static_cast<uint64_t>(esp_timer_get_time());
-    }
+    _requestedMainsFreqHz.store(sanitizeMainsFreq(mainsFreqHz), std::memory_order_release);
 }
 
 void SsrModulator::setPower(float percent) {
     if (!std::isfinite(percent) || percent <= 0.0f) {
-        _requestedPowerPercent = 0.0f;
-        _targetPermille = 0U;
-        _state = false;
+        _requestedPowerPercent.store(0.0f, std::memory_order_relaxed);
+        _targetPermille.store(0U, std::memory_order_release);
+        _state.store(false, std::memory_order_release);
         return;
     }
 
     const float clamped = std::clamp(percent, 0.0f, 100.0f);
-    _requestedPowerPercent = clamped;
+    _requestedPowerPercent.store(clamped, std::memory_order_relaxed);
 
     const long rounded = std::lround(clamped * 10.0f);
-    _targetPermille = static_cast<uint16_t>(std::clamp<long>(rounded, 0L, static_cast<long>(DZC_FULL_SCALE)));
-    if (_targetPermille == 0U) {
-        _state = false;
+    const auto permille = static_cast<uint16_t>(std::clamp<long>(rounded, 0L, static_cast<long>(DZC_FULL_SCALE)));
+    _targetPermille.store(permille, std::memory_order_release);
+    if (permille == 0U) {
+        _state.store(false, std::memory_order_release);
     }
 }
 
 void SsrModulator::reset() {
-    _requestedPowerPercent = 0.0f;
-    _targetPermille = 0U;
+    _requestedPowerPercent.store(0.0f, std::memory_order_relaxed);
+    _targetPermille.store(0U, std::memory_order_release);
     _accumulator = _initialPhasePermille;
-    _state = false;
+    _state.store(false, std::memory_order_release);
     _lastSlotUs = static_cast<uint64_t>(esp_timer_get_time());
 }
 
@@ -102,6 +102,13 @@ void SsrModulator::update() {
 }
 
 void SsrModulator::updateAtUs(uint64_t nowUs) {
+    const uint8_t requestedFreq = _requestedMainsFreqHz.load(std::memory_order_acquire);
+    if (requestedFreq != _activeMainsFreqHz) {
+        _activeMainsFreqHz = requestedFreq;
+        _slotDurationUs = slotDurationForFreq(_activeMainsFreqHz);
+        _lastSlotUs = nowUs;
+    }
+
     _lastSlotUs = std::min(_lastSlotUs, nowUs);
 
     const uint64_t elapsedUs = nowUs - _lastSlotUs;
@@ -112,28 +119,31 @@ void SsrModulator::updateAtUs(uint64_t nowUs) {
     const uint64_t slotsPassed = elapsedUs / _slotDurationUs;
     _lastSlotUs += (slotsPassed * _slotDurationUs);
 
-    if (_targetPermille == 0U) {
-        _state = false;
+    const uint16_t targetPermille = _targetPermille.load(std::memory_order_acquire);
+    if (targetPermille == 0U) {
+        _state.store(false, std::memory_order_release);
         _accumulator = _initialPhasePermille;
         return;
     }
 
-    if (_targetPermille >= DZC_FULL_SCALE) {
-        _state = true;
+    if (targetPermille >= DZC_FULL_SCALE) {
+        _state.store(true, std::memory_order_release);
         _accumulator = _initialPhasePermille;
         return;
     }
 
+    bool nextState = _state.load(std::memory_order_relaxed);
     const uint64_t boundedSteps = std::min<uint64_t>(slotsPassed, static_cast<uint64_t>(DZC_FULL_SCALE));
     for (uint64_t i = 0; i < boundedSteps; ++i) {
-        _accumulator = static_cast<uint16_t>(_accumulator + _targetPermille);
+        _accumulator = static_cast<uint16_t>(_accumulator + targetPermille);
         if (_accumulator >= DZC_FULL_SCALE) {
             _accumulator = static_cast<uint16_t>(_accumulator - DZC_FULL_SCALE);
-            _state = true;
+            nextState = true;
         } else {
-            _state = false;
+            nextState = false;
         }
     }
+    _state.store(nextState, std::memory_order_release);
 }
 
 } // namespace output

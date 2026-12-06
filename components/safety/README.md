@@ -49,7 +49,7 @@ The `safety` component runs with the highest priority in the system and directly
                              | YES                           | NO
                              v                               v
             +---------------------------------+     [ Normal System Operation ]
-            |  output::OutputManager          |     (SSR Burst-Fire PWM active)
+            |  output::OutputManager          |     (SSR DZC modulation active)
             |  setInhibit(true)               |
             |---------------------------------|
             |  ALL SSR Gates Driven LOW       |

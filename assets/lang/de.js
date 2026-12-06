@@ -201,9 +201,9 @@ window.LANG = {
     "settings.lbl_fan_duration": "Min. Lüfter-Kühldauer (s, 0 = Aus)",
 
     "settings.sg_ssr": "Heizungs-Ausgang & SSR-Modulation",
-    "settings.lbl_mains_freq": "Netzfrequenz (DZC-Takt)",
-    "settings.opt_mains_50hz": "50 Hz (EU / 40 ms Vollwellen-DZC)",
-    "settings.opt_mains_60hz": "60 Hz (US / 50 ms Vollwellen-DZC)",
+    "settings.lbl_mains_freq": "Netzfrequenz (DZC)",
+    "settings.opt_mains_50hz": "50 Hz (EU)",
+    "settings.opt_mains_60hz": "60 Hz (US)",
 
     "settings.sg_pid": "PID-Regelung & Interpolation",
     "settings.lbl_pid_lib_enabled": "PID-Bibliothek Interpolation",
@@ -469,6 +469,9 @@ window.LANG = {
     "modal.restore_pid_failed_msg": "Fehler beim Wiederherstellen der PID-Bibliothek auf dem Controller.",
     "modal.restore_settings_failed_msg": "Fehler beim Wiederherstellen der Maschineneinstellungen auf dem Controller.",
     "modal.import_profile_failed_msg": "Fehler beim Importieren des Reflow-Profils auf den Controller.",
+    "modal.welcome_title": "👋 Willkommen beim BGA Reflow Controller",
+    "modal.welcome_msg": "Vielen Dank, dass du diese Firmware nutzt!\n\nFeedback, Fehlermeldungen und Beiträge sind jederzeit auf GitHub willkommen:\nEM-OpenTech/bga-reflow-controller\n\nViel Spaß bei der Nutzung und viel Erfolg beim Löten!",
+    "modal.welcome_btn": "Weiter",
     "modal.sec_title": "⚠️ WLAN-Sicherheitshinweis",
     "modal.sec_msg": "Der Controller läuft aktuell mit dem Standard-Passwort ('reflow123'). Bitte vergib ein sicheres Passwort oder bestätige das Beibehalten des Standards.",
     "modal.sec_btn_keep": "Standard beibehalten",

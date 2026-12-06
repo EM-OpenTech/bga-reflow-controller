@@ -8,7 +8,7 @@ This component manages hardware SPI bus communication, dual-channel temperature 
 
 ## 1. Overview & Architecture
 
-Accurate, low-latency, and noise-immune temperature sensing is the safety-critical foundation of a BGA rework station. High-power SSR burst-fire switching, electromagnetic interference (EMI), and thermocouple wire vibrations introduce electrical noise. The `sensor` component abstracts the MAX31856 into a robust, deterministic sensing layer:
+Accurate, low-latency, and noise-immune temperature sensing is the safety-critical foundation of a BGA rework station. High-power SSR switching, electromagnetic interference (EMI), and thermocouple wire vibrations introduce electrical noise. The `sensor` component abstracts the MAX31856 into a robust, deterministic sensing layer:
 
 ```
     [ Physical K-Type Thermocouples & Cold Junction Sensors ]

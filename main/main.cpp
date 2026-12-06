@@ -87,7 +87,7 @@ extern "C" void app_main(void) {
         return;
     }
 
-    // 3. Spawn FreeRTOS Tasks (Core 0: Web/Inputs, Core 1: Control/Safety/BurstFire)
+    // 3. Spawn FreeRTOS Tasks (Core 0: Web/Inputs, Core 1: Control/Safety/SsrModulator)
     appInstance.startTasks();
 
     ESP_LOGI(TAG, "Boot sequence completed successfully. FreeRTOS scheduler active.");

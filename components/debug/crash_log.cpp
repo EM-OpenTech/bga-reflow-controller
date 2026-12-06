@@ -180,22 +180,21 @@ void persistCrashToLittlefs(esp_reset_reason_t reason) {
     if (s_crashRing.health.valid) {
         std::array<char, 512> healthBuf{};
         const uint32_t up = s_crashRing.health.uptimeSec;
-        const int hLen =
-            snprintf(healthBuf.data(), healthBuf.size(),
-                     " Pre-Crash Uptime: %uh %02um %02us (%u s)\n"
-                     " Pre-Crash Heap: free=%u B | minFree=%u B | largestBlock=%u B\n"
-                     " Pre-Crash Stack Headroom (words/B): safety=%u | burst=%u | ctrl=%u | in=%u | web=%u\n"
-                     "----------------------------------------------------------------------\n",
-                     static_cast<unsigned>(up / 3600U), static_cast<unsigned>((up % 3600U) / 60U),
-                     static_cast<unsigned>(up % 60U), static_cast<unsigned>(up),
-                     static_cast<unsigned>(s_crashRing.health.freeHeapBytes),
-                     static_cast<unsigned>(s_crashRing.health.minFreeHeapBytes),
-                     static_cast<unsigned>(s_crashRing.health.largestFreeBlockBytes),
-                     static_cast<unsigned>(s_crashRing.health.safetyStackBytes),
-                     static_cast<unsigned>(s_crashRing.health.burstfireStackBytes),
-                     static_cast<unsigned>(s_crashRing.health.controlStackBytes),
-                     static_cast<unsigned>(s_crashRing.health.inputStackBytes),
-                     static_cast<unsigned>(s_crashRing.health.webStackBytes));
+        const int hLen = snprintf(healthBuf.data(), healthBuf.size(),
+                                  " Pre-Crash Uptime: %uh %02um %02us (%u s)\n"
+                                  " Pre-Crash Heap: free=%u B | minFree=%u B | largestBlock=%u B\n"
+                                  " Pre-Crash Stack Headroom (words/B): safety=%u | ssr=%u | ctrl=%u | in=%u | web=%u\n"
+                                  "----------------------------------------------------------------------\n",
+                                  static_cast<unsigned>(up / 3600U), static_cast<unsigned>((up % 3600U) / 60U),
+                                  static_cast<unsigned>(up % 60U), static_cast<unsigned>(up),
+                                  static_cast<unsigned>(s_crashRing.health.freeHeapBytes),
+                                  static_cast<unsigned>(s_crashRing.health.minFreeHeapBytes),
+                                  static_cast<unsigned>(s_crashRing.health.largestFreeBlockBytes),
+                                  static_cast<unsigned>(s_crashRing.health.safetyStackBytes),
+                                  static_cast<unsigned>(s_crashRing.health.ssrModulatorStackBytes),
+                                  static_cast<unsigned>(s_crashRing.health.controlStackBytes),
+                                  static_cast<unsigned>(s_crashRing.health.inputStackBytes),
+                                  static_cast<unsigned>(s_crashRing.health.webStackBytes));
         if (hLen > 0) {
             fwrite(healthBuf.data(), 1, static_cast<size_t>(hLen), file.get());
         }

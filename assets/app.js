@@ -570,6 +570,10 @@ const DEFAULT_STRINGS = {
     'modal.restore_pid_failed_msg': 'Failed to restore PID Library to controller.',
     'modal.restore_settings_failed_msg': 'Failed to restore machine settings to controller.',
     'modal.import_profile_failed_msg': 'Failed to import profile to controller.',
+    'modal.welcome_title': '👋 Welcome to BGA Reflow Controller',
+    'modal.welcome_msg':
+        'Thank you for using this firmware!\n\nFeedback, bug reports, and contributions are always welcome on GitHub:\nEM-OpenTech/bga-reflow-controller\n\nHave fun and successful soldering!',
+    'modal.welcome_btn': 'Continue',
     'modal.sec_title': '⚠️ Wi-Fi Security Notice',
     'modal.sec_msg':
         "The controller is running with the default Access Point password ('reflow123'). Please set a secure password or confirm keeping the default.",
@@ -3305,6 +3309,31 @@ function updateBackupLocking(isBackupPermitted) {
     });
 }
 
+function updateHeaderActionLocking(isLive) {
+    const disconnectedMsg = t(
+        'ctrl.tooltip_disconnected_action',
+        '⚠️ Controller disconnected – modifications are locked until connection is restored.'
+    );
+    const btnManual = $('nav-btn-manual');
+    if (btnManual) {
+        btnManual.classList.toggle('is-disabled', !isLive);
+        btnManual.setAttribute('aria-disabled', String(!isLive));
+        btnManual.tabIndex = isLive ? 0 : -1;
+        setElementTooltip(btnManual, isLive ? t('nav.manual_title', 'Documentation & Manual') : disconnectedMsg);
+    }
+
+    const btnDiag = $('btn-download-diagnostics');
+    if (btnDiag) {
+        if (!btnDiag.classList.contains('is-busy')) {
+            btnDiag.disabled = !isLive;
+        }
+        setElementTooltip(
+            btnDiag,
+            isLive ? t('nav.diagnostics_title', 'Download Diagnostics Bundle (Logs & Coredump)') : disconnectedMsg
+        );
+    }
+}
+
 function updateControlButtonsState() {
     const isLive = isConnectionLive();
     const st = store.stateEnum;
@@ -3315,6 +3344,7 @@ function updateControlButtonsState() {
     updateControlActionButtons(st, isLive);
     updateSettingsLocking(isBlocked, isLive);
     updateBackupLocking(isBackupPermitted);
+    updateHeaderActionLocking(isLive);
 }
 
 async function startPreheat() {
@@ -5133,10 +5163,23 @@ async function changeWifiPasswordFromSettings() {
     }
 }
 
+async function showWelcomeModal() {
+    await Modal.custom({
+        type: 'info',
+        title: t('modal.welcome_title', '👋 Welcome to BGA Reflow Controller'),
+        body: t(
+            'modal.welcome_msg',
+            'Thank you for using this firmware!\n\nFeedback, bug reports, and contributions are always welcome on GitHub:\nEM-OpenTech/bga-reflow-controller\n\nHave fun and successful soldering!'
+        ),
+        buttons: [{ label: t('modal.welcome_btn', 'Continue'), cls: 'btn-primary', value: true }],
+    });
+}
+
 async function checkWifiSecurity() {
     try {
         const status = await apiRequest('/api/security/status', 'GET');
         if (status && status.passwordChanged === false) {
+            await showWelcomeModal();
             await showWifiSecurityModal();
         }
     } catch (err) {
@@ -7430,6 +7473,9 @@ window.restorePidLibraryFromFile = ReflowApp.restorePidLibraryFromFile;
 window.restoreSettingsFromFile = ReflowApp.restoreSettingsFromFile;
 window.importProfileFromFile = ReflowApp.importProfileFromFile;
 async function downloadDiagnostics() {
+    if (!isConnectionLive()) {
+        return;
+    }
     if (typeof Modal !== 'undefined' && typeof Modal.confirm === 'function') {
         const confirmed = await Modal.confirm(
             t(
@@ -7450,6 +7496,7 @@ async function downloadDiagnostics() {
 
     const btn = document.getElementById('btn-download-diagnostics');
     if (btn) {
+        btn.classList.add('is-busy');
         btn.disabled = true;
     }
     try {
@@ -7473,10 +7520,17 @@ async function downloadDiagnostics() {
         }
     } finally {
         if (btn) {
-            btn.disabled = false;
+            btn.classList.remove('is-busy');
+            btn.disabled = !isConnectionLive();
         }
     }
 }
+
+document.getElementById('nav-btn-manual')?.addEventListener('click', evt => {
+    if (!isConnectionLive()) {
+        evt.preventDefault();
+    }
+});
 
 window.showBackupStatus = ReflowApp.showBackupStatus;
 window.onOtaFileSelected = ReflowApp.onOtaFileSelected;

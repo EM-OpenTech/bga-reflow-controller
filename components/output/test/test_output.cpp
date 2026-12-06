@@ -18,18 +18,18 @@
 
 /**
  * @file test_output.cpp
- * @brief Unit tests for output manager and burst fire SSR PWM controller.
+ * @brief Unit tests for output manager and DZC SSR modulator.
  *
  * Tests cover:
- *  1. BurstFire 0% power / OFF state
- *  2. BurstFire 100% power / ON state
- *  3. BurstFire power clamping [0..100%]
- *  4. BurstFire window duration clamping [100..10000 ms]
- *  5. BurstFire duty cycle time calculation
+ *  1. SsrModulator 0% power / OFF state
+ *  2. SsrModulator 100% power / continuous ON state
+ *  3. SsrModulator power clamping [0..100%]
+ *  4. SsrModulator 50 Hz / 60 Hz slot duration
+ *  5. SsrModulator Bresenham PDM distribution (50%, 25%, 1%)
  *  6. OutputManager channel initialization and default OFF state
  *  7. OutputManager SSR, Fan, Lamp, and Buzzer state controls
  *  8. OutputManager Safety Inhibit lockout override
- *  9. OutputManager runtime channel polarity reconfiguration
+ *  9. OutputManager static channel polarity configuration (Active-HIGH / Active-LOW)
  *
  * @copyright Copyright (C) 2026 EM-OpenTech, AGPL-3.0-or-later
  * @see https://github.com/EM-OpenTech/bga-reflow-controller
@@ -190,13 +190,16 @@ static void test_output_auxiliary_channels() {
     TEST_ASSERT_FALSE(out.getBuzzerState());
 }
 
-// 9. Channel Polarity Test
+// 9. Channel Polarity Test (Static OutputSystemConfig)
 static void test_output_channel_polarity() {
-    output::OutputManager out;
-    out.setChannelPolarity(config::PinConfig::FAN, false); // Active LOW
+    output::OutputSystemConfig cfg;
+    cfg.fan.activeHigh = false; // Active LOW
+    output::OutputManager out(cfg);
+    TEST_ASSERT_TRUE(out.begin());
     out.setFan(true);
     TEST_ASSERT_TRUE(out.getFanState());
-    out.setChannelPolarity(config::PinConfig::FAN, true); // Active HIGH
+    out.setFan(false);
+    TEST_ASSERT_FALSE(out.getFanState());
 }
 
 // 10. Simulation Mode Inhibit Test
@@ -300,32 +303,31 @@ static void test_output_manager_begin_lifecycle() {
     TEST_ASSERT_FALSE(out.getBuzzerState());
 }
 
-// 15. Channel Polarity Reconfiguration Across All Channels Test
+// 15. Static Channel Polarity Configuration Across All Channels Test
 static void test_output_channel_polarity_all_channels() {
-    output::OutputManager out;
+    output::OutputSystemConfig cfg;
+    cfg.ssrTop.activeHigh = true;
+    cfg.ssrBottom.activeHigh = false;
+    cfg.fan.activeHigh = false;
+    cfg.lamp.activeHigh = false;
+    cfg.buzzer.activeHigh = false;
+    output::OutputManager out(cfg);
+    TEST_ASSERT_TRUE(out.begin());
 
-    // Test SSR Top
     out.setSsrTop(true);
-    out.setChannelPolarity(config::PinConfig::SSR_TOP, true); // Active HIGH
     TEST_ASSERT_TRUE(out.getSsrTopState());
 
-    // Test SSR Bottom
     out.setSsrBottom(true);
-    out.setChannelPolarity(config::PinConfig::SSR_BOTTOM, false); // Inverted Active LOW
     TEST_ASSERT_TRUE(out.getSsrBottomState());
 
-    // Test Lamp
+    out.setFan(true);
+    TEST_ASSERT_TRUE(out.getFanState());
+
     out.setLamp(true);
-    out.setChannelPolarity(config::PinConfig::LAMP, false);
     TEST_ASSERT_TRUE(out.getLampState());
 
-    // Test Buzzer
     out.setBuzzer(true);
-    out.setChannelPolarity(config::PinConfig::BUZZER, false);
     TEST_ASSERT_TRUE(out.getBuzzerState());
-
-    // Test Unmapped Pin (no crash / no effect)
-    out.setChannelPolarity(GPIO_NUM_NC, false);
 }
 
 // 16. Buzzer Rhythmic Pattern & Master Enable Test

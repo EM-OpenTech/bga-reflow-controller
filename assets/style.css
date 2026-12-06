@@ -435,11 +435,16 @@ header {
     transition: all 0.2s ease;
 }
 
-.nav-info-btn:hover {
+.nav-info-btn:hover:not(.is-disabled) {
     color: #ffffff;
     background: var(--accent);
     border-color: var(--accent);
     box-shadow: 0 2px 8px var(--accent-glow);
+}
+
+.nav-info-btn.is-disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
 }
 
 /* Compact Diagnostics Download Button (inside status-log-dropdown header) */
@@ -460,13 +465,18 @@ header {
     transition: all 0.2s ease;
 }
 
-.btn-diag-pill:hover {
+.btn-diag-pill:hover:not(:disabled) {
     color: var(--text-main);
     border-color: var(--accent);
     background: var(--btn-outline-hover);
 }
 
 .btn-diag-pill:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+.btn-diag-pill.is-busy:disabled {
     opacity: 0.6;
     cursor: wait;
 }
@@ -2941,6 +2951,7 @@ input:not([type='checkbox']):not([type='radio']):not([type='file']):not(:placeho
     font-size: clamp(0.85rem, 0.9vw, 0.92rem);
     color: var(--text-soft);
     line-height: 1.5;
+    white-space: pre-line;
 }
 
 .modal-input {

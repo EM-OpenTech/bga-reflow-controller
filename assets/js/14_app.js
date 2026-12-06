@@ -448,6 +448,9 @@ window.restorePidLibraryFromFile = ReflowApp.restorePidLibraryFromFile;
 window.restoreSettingsFromFile = ReflowApp.restoreSettingsFromFile;
 window.importProfileFromFile = ReflowApp.importProfileFromFile;
 async function downloadDiagnostics() {
+    if (!isConnectionLive()) {
+        return;
+    }
     if (typeof Modal !== 'undefined' && typeof Modal.confirm === 'function') {
         const confirmed = await Modal.confirm(
             t(
@@ -468,6 +471,7 @@ async function downloadDiagnostics() {
 
     const btn = document.getElementById('btn-download-diagnostics');
     if (btn) {
+        btn.classList.add('is-busy');
         btn.disabled = true;
     }
     try {
@@ -491,10 +495,17 @@ async function downloadDiagnostics() {
         }
     } finally {
         if (btn) {
-            btn.disabled = false;
+            btn.classList.remove('is-busy');
+            btn.disabled = !isConnectionLive();
         }
     }
 }
+
+document.getElementById('nav-btn-manual')?.addEventListener('click', evt => {
+    if (!isConnectionLive()) {
+        evt.preventDefault();
+    }
+});
 
 window.showBackupStatus = ReflowApp.showBackupStatus;
 window.onOtaFileSelected = ReflowApp.onOtaFileSelected;

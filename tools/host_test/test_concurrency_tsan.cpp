@@ -14,6 +14,7 @@
 #include "config/machine_config.hpp"
 #include "fsm/reflow_fsm.hpp"
 #include "output/output_manager.hpp"
+#include "output/ssr_modulator.hpp"
 #include "pid/pid_controller.hpp"
 #include "safety/safety_watchdog.hpp"
 #include "system_context.hpp"
@@ -44,6 +45,10 @@ int main() {
 
     config::MachineSettings settings;
     output::OutputManager outputs;
+    output::SsrModulator topModulator(50U, 0U);
+    output::SsrModulator bottomModulator(50U, output::DZC_PHASE_STAGGER_HALF);
+    topModulator.begin(50U, 0U);
+    bottomModulator.begin(50U, output::DZC_PHASE_STAGGER_HALF);
     pid::PIDController topPid;
     pid::PIDController botPid;
     fsm::ReflowFSM fsm(settings, outputs, topPid, botPid);
@@ -80,6 +85,12 @@ int main() {
 
             safety.check(rTop, rBot, 100.0f, 100.0f);
             fsm.update(topTemp, botTemp, 20);
+            topModulator.setPower(static_cast<float>(i % 101));
+            bottomModulator.setPower(static_cast<float>((i * 3) % 101));
+            if ((i % 250) == 0) {
+                topModulator.setMainsFrequencyHz(((i / 250) % 2 == 0) ? 50U : 60U);
+                bottomModulator.setMainsFrequencyHz(((i / 250) % 2 == 0) ? 50U : 60U);
+            }
 
             // C. Publish Atomic Snapshot to SystemContext
             if (ctx.lock(50)) {
@@ -91,8 +102,8 @@ int main() {
                 data.topSetpoint = fsm.getTopSetpoint();
                 data.bottomSetpoint = fsm.getBottomSetpoint();
                 data.fanActive = fsm.getFanEffective();
-                data.ssrTopActive = outputs.getSsrTopState();
-                data.ssrBottomActive = outputs.getSsrBottomState();
+                data.ssrTopActive = topModulator.getState();
+                data.ssrBottomActive = bottomModulator.getState();
 
                 if ((i % 100) == 0) {
                     ctx.getHistory().push_back(
@@ -151,10 +162,24 @@ int main() {
         }
     });
 
+    // 4b. Thread 4: Simulating Core 1 Higher-Priority 100 Hz SSR DZC Modulator Task
+    std::thread ssrModulatorThread([&]() {
+        uint64_t simUs = 100'000ULL;
+        while (!stopFlag.load(std::memory_order_acquire)) {
+            simUs += 10'000ULL;
+            topModulator.updateAtUs(simUs);
+            bottomModulator.updateAtUs(simUs);
+            outputs.setSsrTop(topModulator.getState());
+            outputs.setSsrBottom(bottomModulator.getState());
+            std::this_thread::yield();
+        }
+    });
+
     // 5. Await thread convergence
     core1Thread.join();
     core0PollerThread.join();
     core0InputThread.join();
+    ssrModulatorThread.join();
 
     // 6. Cleanup
     vQueueDelete(app::g_fsmCmdQueue);

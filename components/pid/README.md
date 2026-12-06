@@ -45,7 +45,7 @@ The `pid` component abstracts these physical realities into modular C++ classes:
                                       v    v
                            +------------------------+
                            |  Physical SSR Outputs  |
-                           |  (via BurstFire/Output)|
+                           |  (via SsrModulator/Output)|
                            +------------------------+
 ```
 
@@ -148,7 +148,7 @@ void control_loop_200ms() {
     // 2. Compute output
     if (topPid.compute()) {
         float powerPercent = topPid.getOutput(); // 0.0% to 100.0%
-        applyBurstFireDuty(powerPercent);
+        applySsrModulatorDuty(powerPercent);
     }
 }
 ```
@@ -172,7 +172,7 @@ void tuning_loop_200ms() {
         float currentTemp = readSensor();
 
         bool stillRunning = autotuner.step(currentTemp, outputPower);
-        applyBurstFireDuty(outputPower);
+        applySsrModulatorDuty(outputPower);
 
         if (!stillRunning && autotuner.isFinished()) {
             // Apply new gains directly to active controller

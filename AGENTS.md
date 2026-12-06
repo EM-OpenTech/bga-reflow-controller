@@ -191,7 +191,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 - **Core 1 (Deterministic Real-Time & Safety):**
   - Reserved strictly for real-time control:
     - `safety_task`: Priority 10, 20 Hz (50 ms cycle) – Safety monitoring & fault tripping
-    - `burstfire_task`: Priority 8, 100 Hz (10 ms cycle) – SSR AC cycle modulation
+    - `ssr_mod_task`: Priority 8, 100 Hz (10 ms cycle) – SSR AC cycle modulation (DZC)
     - `control_task`: Priority 7, 5 Hz (200 ms cycle, `config::Timing::CONTROL_LOOP_PERIOD_MS`) – Sensor acquisition, FSM tick, PID calculation
   - NEVER execute blocking I/O, flash filesystem writes, or network operations on Core 1.
 - **Core 0 (Communication & Best-Effort I/O):**
@@ -205,6 +205,10 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     2. **Sensor & Actuator Snapshots (Core 1 Inter-Task):** MUST use the lock-free Single-Writer Double-Buffer mailbox with `std::atomic<uint8_t>` and acquire/release memory order (`publishSensorSnapshot()` / `getSensorSnapshot()`).
     3. **Fault Flags (Cross-Core Instant Query):** MUST use atomic types (`std::atomic<SafetyFault>` with relaxed/acquire-release ordering).
     4. **Telemetry & History Snapshots (Core 1 -> Core 0):** MUST use FreeRTOS mutexes with priority inheritance (`SystemContext::lock()` / `unlock()`, `configUSE_MUTEXES = 1`).
+  - **Intra-Core Preemption Safety (Same-Core Multi-Priority Tasks):**
+    - Tasks pinned to the **same core** with **different priorities** (e.g., Core 1: `safety_task` Prio 10 > `ssr_mod_task` Prio 8 > `control_task` Prio 7) preempt each other preemptively at arbitrary instruction boundaries.
+    - Pinning two tasks to the same core does **NOT** make unsynchronized shared member access safe. On the 32-bit ESP32-S3, non-atomic 64-bit writes (`uint64_t`, `double`) or multi-field state updates can be torn mid-instruction by a higher-priority task.
+    - **Mandatory Invariant:** Any state shared between Core 1 real-time tasks of different priorities MUST remain strictly lock-free using `std::atomic` (with `acquire`/`release` ordering) or Single-Writer Double-Buffer mailboxes (never blocking mutexes/queues on Core 1 real-time paths, and never unsynchronized raw fields). Internal multi-word state (e.g. 64-bit microsecond timestamps, accumulators) MUST remain single-writer owned exclusively by the consuming high-priority task.
   - Heap allocations, logging (`ESP_LOG*`), and blocking operations inside critical sections or spinlocks are strictly forbidden.
 - **WebSocket Client Tracking Single Source of Truth (SSOT):**
   - Broadcasting live telemetry MUST query active socket descriptors directly via the ESP-IDF HTTP server daemon: `httpd_get_client_list()` combined with `httpd_ws_get_fd_info(hd, fd) == HTTPD_WS_CLIENT_WEBSOCKET`.
@@ -212,7 +216,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
   - Sockets inherit the HTTP server send timeout (`config.send_wait_timeout = 2`, 2.0 s). Overriding sockets with small custom timeouts (e.g. `SO_SNDTIMEO = 250 ms`) is forbidden as it truncates legitimate transfers during 802.11 DTIM radio sleep.
   - Masking driver logs globally via `esp_log_level_set("httpd_ws", ESP_LOG_ERROR)` is strictly forbidden; full visibility of network and WebSocket lifecycle events MUST be maintained.
 - **Task Watchdog Timer (TWDT) Hygiene & Prohibition of Rogue Resets (Zero "Dirty Fixes"):**
-  - `esp_task_wdt_reset()` MUST exclusively be called once per cycle at the root indentation of the designated FreeRTOS task entry functions (`while (true)` main loop in `burstfire_task`, `safety_task`, `control_task`, `input_task`, `web_task`).
+  - `esp_task_wdt_reset()` MUST exclusively be called once per cycle at the root indentation of the designated FreeRTOS task entry functions (`while (true)` main loop in `ssr_mod_task`, `safety_task`, `control_task`, `input_task`, `web_task`).
   - Subsystems, drivers, REST route handlers, serialization helpers, and socket broadcasters MUST NEVER call `esp_task_wdt_reset()`.
   - Suppressing task starvation, memory allocation stalls, or mutex contention by inserting rogue `esp_task_wdt_reset()` calls into inner loops or subroutines to mask performance bottlenecks ("dirty fixes") is strictly forbidden. Any watchdog starvation MUST be investigated and resolved at the architectural root cause (e.g. decoupling heavy data copies, eliminating blocking I/O, optimizing algorithmic complexity).
   - `CONFIG_ESP_TASK_WDT_PANIC=y` MUST remain permanently enabled in `sdkconfig.defaults` so that any real starvation triggers an immediate coredump with backtrace rather than a silent hardware reset.

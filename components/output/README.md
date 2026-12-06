@@ -1,6 +1,6 @@
 # Output & Actuator Manager Component (C++20)
 
-Hardware GPIO actuator driver and time-proportional Solid State Relay (SSR) burst-fire modulation component for the **BGA Reflow Controller**, running natively on **ESP-IDF v6.0.2** and **FreeRTOS**.
+Hardware GPIO actuator driver and full-wave Distributive Zero Control (DZC) Solid State Relay (SSR) modulation component for the **BGA Reflow Controller**, running natively on **ESP-IDF v6.0.2** and **FreeRTOS**.
 
 This component manages all physical electrical outputs (Top Heater SSR, Bottom Preheater SSR, Cooling Fan, Work Lamp, and Acoustic Buzzer) and implements hardware safety lockouts.
 
@@ -50,7 +50,7 @@ The `output` component solves this through two coordinated C++ modules:
 > * **Directly Driven Solid State Relays (DC-SSR):** Typically operate as **Active-HIGH** (a HIGH logic level `3.3V` / `5V` energizes the SSR control input). A pull-down resistor is required to prevent floating gate states and spurious EMI triggering.
 > * **MOSFET Driver Stages (e.g., 24V Fan / Lamp):** Discrete N-channel low-side MOSFETs typically switch with **Active-HIGH** logic.
 >
-> Polarity can be modified statically in `OutputSystemConfig` or dynamically at runtime using `setChannelPolarity(pin, activeHigh)` without reflashing.
+> Polarity is configured statically in `OutputSystemConfig` to match the physical driver stage and external pull resistors.
 
 Defined centrally in `config::PinConfig` (`components/config/include/config/pin_config.hpp`):
 
@@ -61,8 +61,6 @@ Defined centrally in `config::PinConfig` (`components/config/include/config/pin_
 | **Cooling Fan** | `GPIO_NUM_6` | **Active-HIGH** (`true`) | Pull-Down Enabled | 24V DC auxiliary cooling fan via N-channel MOSFET |
 | **Work Lamp** | `GPIO_NUM_7` | **Active-HIGH** (`true`) | Pull-Down Enabled | 24V DC work inspection LED lamp via MOSFET |
 | **Buzzer** | `GPIO_NUM_15` | **Active-HIGH** (`true`) | Pull-Down Enabled | Acoustic piezo alarm buzzer |
-
-*All channels support dynamic polarity reconfiguration at runtime via `setChannelPolarity()` to accommodate different relay board revisions without firmware recompilation.*
 
 ---
 
@@ -76,9 +74,9 @@ Defined centrally in `config::PinConfig` (`components/config/include/config/pin_
 
 ### B. Microsecond Precision & Drift Elimination
 * **64-bit Hardware Timer (`esp_timer_get_time`)**: Tracks elapsed microseconds since boot without 71-minute rollover bugs.
-* **Cumulative Drift Elimination**: Advances window timestamps mathematically (`_windowStartUs += windowsPassed * windowUs`) to prevent cumulative phase error across hours of operation.
-* **Spurious Pulse Suppression**: `setWindowMs()` only synchronizes `_windowStartUs` when the window duration **actually changes**, preventing unintended relay blips during runtime settings reloads.
-* **Validation Bounds**: Clamped strictly between `config::Limits::MIN_BURST_WINDOW_MS` (500 ms) and `MAX_BURST_WINDOW_MS` (4000 ms).
+* **Cumulative Drift Elimination**: Advances slot timestamps mathematically (`_lastSlotUs += slotsPassed * _slotDurationUs`) to prevent cumulative phase error across hours of operation.
+* **Lock-Free Atomic Reconfiguration**: `setMainsFrequencyHz()` and `setPower()` update `std::atomic` targets so `ssr_modulator_task` applies slot duration changes without 64-bit tearing.
+* **Validation Bounds**: Accepts `50` Hz (`40 ms` slot) or `60` Hz (`50 ms` slot), falling back safely to `50` Hz on invalid values.
 
 ---
 
@@ -109,10 +107,10 @@ Defined centrally in `config::PinConfig` (`components/config/include/config/pin_
 In the BGA Reflow Controller firmware, outputs are orchestrated across dedicated FreeRTOS tasks:
 
 1. **`ssr_modulator_task` (Core 1, 100 Hz / 10 ms)**:
-   * Periodically updates `topBurst.update()` and `botBurst.update()`.
+   * Periodically updates `topModulator.update()` and `bottomModulator.update()`.
    * Immediately transmits calculated states to `outputs.setSsrTop()` and `outputs.setSsrBottom()`.
 2. **`control_task` (Core 1, 5 Hz / 200 ms)**:
-   * Periodically computes PID output power (0.0% - 100.0%) and passes it via `topBurst.setPower()` and `botBurst.setPower()`.
+   * Periodically computes PID output power (0.0% - 100.0%) and passes it via `topModulator.setPower()` and `bottomModulator.setPower()`.
 3. **`safety_task` (Core 1, 20 Hz / 50 ms)**:
    * Evaluates thermal envelopes and calls `outputs.setInhibit(true)` upon alarms.
 
@@ -191,7 +189,6 @@ void app_main() {
 | `bool getFanState() const` | Returns physical active state for Cooling Fan. |
 | `bool getLampState() const` | Returns physical active state for Work Lamp. |
 | `bool getBuzzerState() const` | Returns physical active state for Buzzer. |
-| `void setChannelPolarity(gpio_num_t pin, bool activeHigh)` | Reconfigures active-HIGH vs. active-LOW inverted logic at runtime. |
 
 ---
 

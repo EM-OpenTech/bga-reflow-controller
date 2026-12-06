@@ -127,7 +127,7 @@ void webTask(void* pvParameters) {
             hs.largestFreeBlockBytes = heap_caps_get_largest_free_block(MALLOC_CAP_8BIT);
             const auto& handles = apiCtx.taskHandles;
             hs.safetyStackBytes = handles.safetyTask ? uxTaskGetStackHighWaterMark(handles.safetyTask) : 0U;
-            hs.burstfireStackBytes =
+            hs.ssrModulatorStackBytes =
                 handles.ssrModulatorTask ? uxTaskGetStackHighWaterMark(handles.ssrModulatorTask) : 0U;
             hs.controlStackBytes = handles.controlTask ? uxTaskGetStackHighWaterMark(handles.controlTask) : 0U;
             hs.inputStackBytes = handles.inputTask ? uxTaskGetStackHighWaterMark(handles.inputTask) : 0U;

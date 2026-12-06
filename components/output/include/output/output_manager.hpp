@@ -114,7 +114,7 @@ public:
     [[nodiscard]] bool begin();
 
     // ========================================================================
-    // SSR CONTROL METHODS (Driven by BurstFire state in control task)
+    // SSR CONTROL METHODS (Driven by SsrModulator state in ssr_modulator_task)
     // ========================================================================
 
     /**
@@ -225,13 +225,6 @@ public:
      * @return true if ON, false if OFF.
      */
     [[nodiscard]] bool getBuzzerState() const { return _buzzerState.load(std::memory_order_relaxed); }
-
-    /**
-     * @brief Reconfigure active level polarity (active-HIGH vs active-LOW) for a channel at runtime.
-     * @param pin GPIO pin number to reconfigure.
-     * @param activeHigh true for active-HIGH logic, false for active-LOW inverted logic.
-     */
-    void setChannelPolarity(gpio_num_t pin, bool activeHigh);
 
 private:
     OutputSystemConfig _sysConfig;            ///< Hardware pin and polarity mapping

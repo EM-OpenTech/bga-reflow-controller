@@ -9,6 +9,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+* **Lock-Free `SsrModulator` Core-1 Preemption Safety (`components/output/include/output/ssr_modulator.hpp`, `components/output/ssr_modulator.cpp`, `tools/host_test/test_concurrency_tsan.cpp`, `AGENTS.md`)**:
+  * **Eliminated Core-1 Preemption Torn Reads:** Converted `_requestedMainsFreqHz`, `_targetPermille`, `_requestedPowerPercent`, and `_state` to `std::atomic` (`acquire`/`release`) and kept internal 64-bit slot timestamps (`_slotDurationUs`, `_lastSlotUs`) and `_accumulator` strictly single-writer owned by `ssr_modulator_task` (Priority 8) vs. `control_task` (Priority 7).
+  * **TSan Stress & Architectural Rule:** Added a concurrent `ssrModulatorThread` stress test to `test_concurrency_tsan.cpp` (`0 Data Races`) and documented the mandatory `Intra-Core Preemption Safety` invariant in `AGENTS.md`.
+
+### Changed
+
+* **Header Action Locking & Simplified Mains Frequency Labels (`assets/index.html`, `assets/lang/de.js`, `assets/css/03_header.css`, `assets/js/07_fsm.js`, `assets/js/14_app.js`)**:
+  * **Disconnected-State Header Guards:** Locked `#nav-btn-manual` (`i` button) and `#btn-download-diagnostics` when `!isConnectionLive()` via `updateHeaderActionLocking()`, click/fetch guards, `.is-disabled`/`.is-busy` styling, and localized disconnected tooltips.
+  * **Cleaner Mains Frequency Options:** Simplified `#set-mains-freq` options to `50 Hz (EU)` / `60 Hz (US)` under the `Mains Frequency (DZC)` / `Netzfrequenz (DZC)` label.
+* **Removed `OutputManager::setChannelPolarity()` (`components/output/include/output/output_manager.hpp`, `components/output/output_manager.cpp`, `components/output/README.md`, `components/output/test/test_output.cpp`)**:
+  * Removed unused runtime polarity mutation (`setChannelPolarity()`), retaining static `OutputChannelConfig::activeHigh` board configuration and updating `test_output.cpp` (`249 Tests, 0 Failures`).
+* **DZC Naming & Health Snapshot Cleanup (`components/debug`, `main`, `components/config`, `components/pid`, `components/safety`, `components/sensor`, `tools/host_test/host_main.cpp`)**:
+  * Renamed `HealthSnapshot::burstfireStackBytes` to `ssrModulatorStackBytes` and updated remaining `BurstFire` references in comments, logs, and documentation to `SsrModulator` / DZC.
+
+### Added
+
+* **First-Boot Welcome Modal (`assets/js/11_tab_settings.js`, `assets/js/02_i18n.js`, `assets/lang/de.js`, `assets/css/07_modal.css`)**:
+  * **Pre-Security Welcome Prompt:** Added localized first-boot welcome dialog (`showWelcomeModal()`) displayed before the default Wi-Fi password security notice (`checkWifiSecurity()`), including GitHub feedback/contribution links (`EM-OpenTech/bga-reflow-controller`) and `white-space: pre-line` line-break rendering in `.modal-body`.
+
+* **Unified Custom Select Dropdowns, `/manual.html` Docs Stub & Chart/HUD Polish (`assets`, `components/web`, `tools/check_frontend.py`, `tools/host_test/host_main.cpp`)**:
+  * **Unified Non-Searchable Custom Selects (`03_utils.js`, `14_app.js`, `05_tabs.css`):** Extended `enhanceScrollableSelect()` with `{ searchable: false }` for all remaining `<select>` elements, filtered hidden placeholder options from dropdown lists, fixed `.scroll-select-option` active/highlighted specificity for Light-Theme contrast, allowed `overflow: visible` on open `details.sg` accordions, and restored compact height on `.chart-profile-tag` triggers.
+  * **Embedded Documentation Endpoint (`/manual.html`):** Added round header info button (`#nav-btn-manual`) next to the Backup tab (`index.html`, `03_header.css`, `de.js`), created themed Work-in-Progress page `assets/manual.html` embedded as `manual.html.gz` (`components/web/CMakeLists.txt`, `static_file_server.cpp` serving `/manual.html` and `/manual`), and added host mock symbols in `host_main.cpp`.
+  * **Chart, HUD & Gzip Budget Polish (`04_chart.css`, `06_chart.js`, `check_frontend.py`):** Fixed `.chart-autotune-track` Light-Theme visibility using `var(--track-bg)`, scaled `.hud-pid-tag` to `0.72rem` on `>=2560px` displays, set PV line tension to `0.1`, and raised the frontend gzipped payload budget to `170 KB`.
+
 ### Changed
 
 * **Pure Full-Wave DZC SSR Modulation (`output::SsrModulator`, `ssr_modulator_task`, `components/config`, `components/storage`, `components/web`, `main`, `assets`)**:

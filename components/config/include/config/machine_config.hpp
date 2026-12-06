@@ -241,7 +241,7 @@ struct PidLibrary {
  * CROSS-REFERENCED with:
  *   - safety::SafetyConfig     (safety_watchdog.hpp)
  *   - pid::PIDController       (pid_controller.hpp)
- *   - output::BurstFire        (burst_fire.hpp)
+ *   - output::SsrModulator     (ssr_modulator.hpp)
  *   - sensor::MAX31856Config   (max31856.hpp)
  *   - input::InputSystemConfig (input_manager.hpp)
  *   - fsm::ReflowFSM           (reflow_fsm.hpp)
@@ -308,7 +308,7 @@ struct MachineSettings {
     // ========================================================================
     bool medianFilterEnabled = false; ///< Enable spike-rejection median filter
     uint8_t medianWindowSize = 3;     ///< Median filter window size (3 or 5 samples)
-    bool emaFilterEnabled = true;     ///< Enable exponential moving average filter
+    bool emaFilterEnabled = false;    ///< Enable exponential moving average filter
     float emaAlpha = 0.3f;            ///< EMA smoothing factor (0.01 – 1.0)
     uint8_t faultStreakLimit = 3;     ///< Consecutive fault reads before sensor error
 

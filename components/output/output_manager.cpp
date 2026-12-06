@@ -163,7 +163,7 @@ void OutputManager::setBuzzer(bool on) {
 }
 
 // ============================================================================
-// Safety Inhibit Lockout & Polarity Reconfiguration
+// Safety Inhibit Lockout & Simulation Mode
 // ============================================================================
 
 // NOLINTNEXTLINE(readability-make-member-function-const)
@@ -200,35 +200,6 @@ void OutputManager::setSimulationMode(bool sim) {
     }
 
     ESP_LOGI(TAG, "SIMULATION MODE DEACTIVATED: Physical SSR outputs enabled.");
-}
-
-void OutputManager::setChannelPolarity(gpio_num_t pin, bool activeHigh) {
-    // Dynamic runtime update of Active-HIGH vs Active-LOW inverted logic
-    if (_sysConfig.ssrTop.pin == pin) {
-        _sysConfig.ssrTop.activeHigh = activeHigh;
-        writeChannel(_sysConfig.ssrTop, getSsrTopState());
-        return;
-    }
-    if (_sysConfig.ssrBottom.pin == pin) {
-        _sysConfig.ssrBottom.activeHigh = activeHigh;
-        writeChannel(_sysConfig.ssrBottom, getSsrBottomState());
-        return;
-    }
-    if (_sysConfig.fan.pin == pin) {
-        _sysConfig.fan.activeHigh = activeHigh;
-        writeChannel(_sysConfig.fan, _fanState.load(std::memory_order_relaxed));
-        return;
-    }
-    if (_sysConfig.lamp.pin == pin) {
-        _sysConfig.lamp.activeHigh = activeHigh;
-        writeChannel(_sysConfig.lamp, _lampState.load(std::memory_order_relaxed));
-        return;
-    }
-    if (_sysConfig.buzzer.pin == pin) {
-        _sysConfig.buzzer.activeHigh = activeHigh;
-        writeChannel(_sysConfig.buzzer, _buzzerState.load(std::memory_order_relaxed));
-        return;
-    }
 }
 
 } // namespace output

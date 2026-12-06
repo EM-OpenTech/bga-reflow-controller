@@ -205,7 +205,7 @@ The master test runner `app::runAllUnitTests()` orchestrates all 13 test suites 
 |---|:---|:---|:---|
 | 1 | `run_config_tests()` | `components/config/test/test_config.cpp` | Limits, defaults, JSON schema boundary validations, NaN/Inf rejection. |
 | 2 | `run_simulation_tests()` | `components/simulation/test/test_simulation.cpp` | Physics model, thermal transfer, ambient clamping, NaN sanitization. |
-| 3 | `run_output_tests()` | `components/output/test/test_output.cpp` | GPIO HAL, polarity inversion, burst-fire PWM, safety inhibit latching. |
+| 3 | `run_output_tests()` | `components/output/test/test_output.cpp` | GPIO HAL, polarity inversion, DZC SSR modulation, safety inhibit latching. |
 | 4 | `run_pid_tests()` | `components/pid/test/test_pid.cpp` | QuickPID C++20 port, P-on-M / P-on-E, derivative kicks, integral windup. |
 | 5 | `run_autotuner_tests()` | `components/pid/test/test_autotuner.cpp` | `sTune` inflection-point analysis, gain derivation, oscillation guards. |
 | 6 | `run_safety_tests()` | `components/safety/test/test_safety.cpp` | IC faults, overtemp, stuck SSR inversion, no-rise detection, bypass modes. |

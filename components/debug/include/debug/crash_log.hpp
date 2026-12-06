@@ -72,7 +72,7 @@ struct HealthSnapshot {
     uint32_t minFreeHeapBytes = 0;
     uint32_t largestFreeBlockBytes = 0;
     uint32_t safetyStackBytes = 0;
-    uint32_t burstfireStackBytes = 0;
+    uint32_t ssrModulatorStackBytes = 0;
     uint32_t controlStackBytes = 0;
     uint32_t inputStackBytes = 0;
     uint32_t webStackBytes = 0;

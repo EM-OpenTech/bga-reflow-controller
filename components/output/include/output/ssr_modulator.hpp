@@ -35,6 +35,7 @@
 #pragma once
 
 #include "esp_timer.h"
+#include <atomic>
 #include <cstdint>
 
 namespace output {
@@ -93,21 +94,24 @@ public:
      */
     void reset();
 
-    [[nodiscard]] float getPower() const { return _requestedPowerPercent; }
-    [[nodiscard]] uint16_t getTargetPermille() const { return _targetPermille; }
-    [[nodiscard]] uint8_t getMainsFrequencyHz() const { return _mainsFreqHz; }
-    [[nodiscard]] uint64_t getSlotDurationUs() const { return _slotDurationUs; }
-    [[nodiscard]] bool getState() const { return _state; }
+    [[nodiscard]] float getPower() const { return _requestedPowerPercent.load(std::memory_order_relaxed); }
+    [[nodiscard]] uint16_t getTargetPermille() const { return _targetPermille.load(std::memory_order_relaxed); }
+    [[nodiscard]] uint8_t getMainsFrequencyHz() const { return _requestedMainsFreqHz.load(std::memory_order_relaxed); }
+    [[nodiscard]] uint64_t getSlotDurationUs() const {
+        return (getMainsFrequencyHz() == 60U) ? DZC_SLOT_60HZ_US : DZC_SLOT_50HZ_US;
+    }
+    [[nodiscard]] bool getState() const { return _state.load(std::memory_order_acquire); }
 
 private:
-    uint8_t _mainsFreqHz = DEFAULT_MAINS_FREQ_HZ;
+    std::atomic<uint8_t> _requestedMainsFreqHz{DEFAULT_MAINS_FREQ_HZ};
+    uint8_t _activeMainsFreqHz = DEFAULT_MAINS_FREQ_HZ;
     uint64_t _slotDurationUs = DZC_SLOT_50HZ_US;
     uint16_t _initialPhasePermille = 0U;
     uint16_t _accumulator = 0U;
-    uint16_t _targetPermille = 0U;
-    float _requestedPowerPercent = 0.0f;
+    std::atomic<uint16_t> _targetPermille{0U};
+    std::atomic<float> _requestedPowerPercent{0.0f};
     uint64_t _lastSlotUs = 0ULL;
-    bool _state = false;
+    std::atomic<bool> _state{false};
 };
 
 } // namespace output

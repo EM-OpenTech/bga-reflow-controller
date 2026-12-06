@@ -73,7 +73,7 @@ struct ControlTaskContext {
 /**
  * @brief Synchronous Control Loop Task running on Core 1 at Priority 7.
  * Cycle: 5 Hz (200 ms) using vTaskDelayUntil (config::Timing::CONTROL_LOOP_PERIOD_MS).
- * Pipeline: SPI Sensor Read -> FSM Update -> QuickPID Compute -> BurstFire SSR Modulate -> Context Update.
+ * Pipeline: SPI Sensor Read -> FSM Update -> QuickPID Compute -> SsrModulator DZC -> Context Update.
  *
  * @param pvParameters Pointer to ControlTaskContext instance.
  */

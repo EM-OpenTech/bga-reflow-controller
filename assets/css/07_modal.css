@@ -105,6 +105,7 @@
     font-size: clamp(0.85rem, 0.9vw, 0.92rem);
     color: var(--text-soft);
     line-height: 1.5;
+    white-space: pre-line;
 }
 
 .modal-input {

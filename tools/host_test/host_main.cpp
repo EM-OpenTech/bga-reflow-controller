@@ -63,7 +63,7 @@ int main() {
     printf("--> [1/12] Running Config & Pin Allocation Tests...\n");
     run_config_tests();
 
-    printf("\n--> [2/12] Running Output & SSR BurstFire Tests...\n");
+    printf("\n--> [2/12] Running Output & SsrModulator (DZC) Tests...\n");
     run_output_tests();
 
     printf("\n--> [3/12] Running Safety Watchdog & Inhibit Tests...\n");

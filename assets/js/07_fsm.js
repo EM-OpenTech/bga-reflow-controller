@@ -859,6 +859,31 @@ function updateBackupLocking(isBackupPermitted) {
     });
 }
 
+function updateHeaderActionLocking(isLive) {
+    const disconnectedMsg = t(
+        'ctrl.tooltip_disconnected_action',
+        '⚠️ Controller disconnected – modifications are locked until connection is restored.'
+    );
+    const btnManual = $('nav-btn-manual');
+    if (btnManual) {
+        btnManual.classList.toggle('is-disabled', !isLive);
+        btnManual.setAttribute('aria-disabled', String(!isLive));
+        btnManual.tabIndex = isLive ? 0 : -1;
+        setElementTooltip(btnManual, isLive ? t('nav.manual_title', 'Documentation & Manual') : disconnectedMsg);
+    }
+
+    const btnDiag = $('btn-download-diagnostics');
+    if (btnDiag) {
+        if (!btnDiag.classList.contains('is-busy')) {
+            btnDiag.disabled = !isLive;
+        }
+        setElementTooltip(
+            btnDiag,
+            isLive ? t('nav.diagnostics_title', 'Download Diagnostics Bundle (Logs & Coredump)') : disconnectedMsg
+        );
+    }
+}
+
 function updateControlButtonsState() {
     const isLive = isConnectionLive();
     const st = store.stateEnum;
@@ -869,6 +894,7 @@ function updateControlButtonsState() {
     updateControlActionButtons(st, isLive);
     updateSettingsLocking(isBlocked, isLive);
     updateBackupLocking(isBackupPermitted);
+    updateHeaderActionLocking(isLive);
 }
 
 async function startPreheat() {

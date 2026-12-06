@@ -70,7 +70,6 @@ Defines the strict operational boundaries enforced across the entire system:
 | `MAX_SAFE_COOLING_TEMP` | `100.0` °C | Maximum allowable safe-to-touch threshold |
 | `MIN_RAMP_RATE` / `MAX` | `0.1` .. `10.0` °C/s | Heating ramp rate boundaries |
 | `MAX_STEP_TIME_S` | `600` s | Maximum hold duration per step (10 minutes) |
-| `MIN_BURST_WINDOW_MS` / `MAX` | `500` .. `4000` ms | SSR burst-fire time proportional PWM window |
 | `MIN_PID_KP` / `MAX` | `0.0` .. `100.0` | Proportional gain boundaries |
 | `MIN_PID_KI` / `MAX` | `0.0` .. `10.0` | Integral gain boundaries |
 | `MIN_PID_KD` / `MAX` | `0.0` .. `100.0` | Derivative gain boundaries |
@@ -221,7 +220,7 @@ Master runtime configuration structure containing:
 - **FSM Hold Gate & Settle Timings:** Lower/upper hold tolerances (0.5..30.0 °C), temperature stability settle duration (1..60 s).
 - **Process Timings:** Fan cooling start delay (0..300 s), fan cooling runtime (0..600 s).
 - **Sensor Parameters:** EMA filter enable/alpha (0.01..1.0), consecutive fault streak limit (1..20), cold-junction calibration offsets (-8.0..+7.9 °C).
-- **SSR Burst-Fire Windows:** Top and Bottom time-proportional PWM window durations (500..4000 ms).
+- **Mains Frequency (DZC):** `50` Hz (`40 ms` full-wave DZC slot) or `60` Hz (`50 ms` full-wave DZC slot).
 - **PID Default Gains:** Baseline fallback gains for Top and Bottom heaters.
 
 ---
@@ -293,7 +292,7 @@ The component includes comprehensive automated Unity unit tests located in [`tes
 | `test_config_pin_conflicts` | Verifies that all 14 hardware GPIO allocations in `PinConfig` are unique with zero overlapping pin numbers via `std::set`. |
 | `test_config_default_values` | Asserts default fields in `MachineSettings` match documented architectural parameters. |
 | `test_config_schema_versions` | Confirms all schema version numbers are strictly positive integers. |
-| `test_config_settings_validation` | Rigorously tests boundary edges (min/max temps, burst windows, watchdogs, CJTO offsets, EMA alpha). |
+| `test_config_settings_validation` | Rigorously tests boundary edges (min/max temps, mains frequency, watchdogs, CJTO/TC offsets, EMA alpha). |
 | `test_config_profile_validation` | Validates profile names, rejects directory traversal (`../`), enforces step count limits ($\le 10$). |
 | `test_config_pid_validation` | Checks PID library bounds, gain limits, and rejects invalid temperatures. |
 | `test_config_timing_constants` | Verifies system timing definitions (`CONTROL_LOOP_PERIOD_MS = 200 ms`, `DONE_HOLD_SEC = 3 s`). |

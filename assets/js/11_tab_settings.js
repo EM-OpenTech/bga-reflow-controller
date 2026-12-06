@@ -382,10 +382,23 @@ async function changeWifiPasswordFromSettings() {
     }
 }
 
+async function showWelcomeModal() {
+    await Modal.custom({
+        type: 'info',
+        title: t('modal.welcome_title', '👋 Welcome to BGA Reflow Controller'),
+        body: t(
+            'modal.welcome_msg',
+            'Thank you for using this firmware!\n\nFeedback, bug reports, and contributions are always welcome on GitHub:\nEM-OpenTech/bga-reflow-controller\n\nHave fun and successful soldering!'
+        ),
+        buttons: [{ label: t('modal.welcome_btn', 'Continue'), cls: 'btn-primary', value: true }],
+    });
+}
+
 async function checkWifiSecurity() {
     try {
         const status = await apiRequest('/api/security/status', 'GET');
         if (status && status.passwordChanged === false) {
+            await showWelcomeModal();
             await showWifiSecurityModal();
         }
     } catch (err) {

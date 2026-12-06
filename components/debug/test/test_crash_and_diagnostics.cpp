@@ -73,7 +73,7 @@ static void test_crash_log_health_snapshot() {
     hs.minFreeHeapBytes = 150000;
     hs.largestFreeBlockBytes = 110000;
     hs.safetyStackBytes = 2048;
-    hs.burstfireStackBytes = 2100;
+    hs.ssrModulatorStackBytes = 2100;
     hs.controlStackBytes = 5000;
     hs.inputStackBytes = 1900;
     hs.webStackBytes = 4200;
