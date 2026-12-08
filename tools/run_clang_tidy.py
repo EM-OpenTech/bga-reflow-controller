@@ -83,7 +83,6 @@ PROPRIETARY_DIRS = (
     "/components/simulation/",
     "/components/storage/",
     "/components/web/",
-    "/components/QuickPID-3.1.9_Library/",
     "/components/sTune-2.4.0_Library/",
 )
 

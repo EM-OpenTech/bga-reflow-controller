@@ -18,11 +18,11 @@
 
 /**
  * @file pid_controller.cpp
- * @brief Implementation of closed-loop PID temperature controller.
+ * @brief Implementation of closed-loop PID temperature controller facade on PidBasicCore.
  *
- * Implements QuickPID wrapper methods tailored for infrared ceramic and quartz
- * heaters with Proportional-on-Measurement, Derivative-on-Measurement,
- * and Integral Anti-Windup Clamping.
+ * Configures PidBasicCore for open-air infrared ceramic heaters using 2-DOF
+ * P-on-Error (b = 1.0), D-on-Measurement (c = 0.0) with PT1 filtering
+ * (tau = 2 * dt), Tustin integration, and Clamping anti-windup.
  *
  * @copyright Copyright (C) 2026 EM-OpenTech, AGPL-3.0-or-later
  * @see https://github.com/EM-OpenTech/bga-reflow-controller
@@ -34,27 +34,46 @@
 
 namespace pid {
 
+namespace {
+
+[[nodiscard]] PidConfig makeBgaConfig(float minPercent, float maxPercent) noexcept {
+    PidConfig cfg{};
+    cfg.outMinPercent = minPercent;
+    cfg.outMaxPercent = maxPercent;
+    cfg.direction = PidDirection::Direct;
+    cfg.integralMode = PidIntegralMode::Tustin;
+    cfg.antiWindupMode = PidAntiWindupMode::Clamping;
+    return cfg;
+}
+
+[[nodiscard]] PidTunings makeBgaTunings(float kp, float ki, float kd) noexcept {
+    PidTunings tunings{};
+    tunings.kp = kp;
+    tunings.ki = ki;
+    tunings.kd = kd;
+    tunings.setpointWeightP = 1.0f;
+    tunings.setpointWeightD = 0.0f;
+    tunings.dFilterTauSec = DEFAULT_PID_DFILTER_TAU_SEC;
+    tunings.trackingTimeSec = 0.0f;
+    return tunings;
+}
+
+} // namespace
+
 // ============================================================================
-// Lifecycle & QuickPID Wrapper Configuration
+// Lifecycle & PidBasicCore Configuration
 // ============================================================================
 
 PIDController::PIDController(float kp, float ki, float kd)
     : _kp(kp), _ki(ki), _kd(kd),
-      _quickPid(
-          &_input, &_output, &_setpoint, kp, ki, kd,
-          QuickPID::pMode::pOnErrorMeas, // 2-DoF Hybrid: 50% Error Drive + 50% Measurement Damping
-          QuickPID::dMode::dOnMeas,      // Derivative-on-Measurement (prevents derivative spikes & acts as slope brake)
-          QuickPID::iAwMode::iAwCondition, // Conditional Anti-Windup (halts accumulation on actuator saturation)
-          QuickPID::Action::direct)        // Direct action (heating increases temperature)
-{
-    // Guarantee 200 ms sample time scaling right from instantiation
-    _quickPid.SetSampleTimeUs(FIXED_PID_SAMPLE_TIME_MS * 1000);
-}
+      _pidCore(makeBgaConfig(DEFAULT_PID_OUTPUT_MIN, DEFAULT_PID_OUTPUT_MAX), makeBgaTunings(kp, ki, kd)) {}
 
 void PIDController::begin() {
-    _quickPid.SetOutputLimits(DEFAULT_PID_OUTPUT_MIN, DEFAULT_PID_OUTPUT_MAX);
-    _quickPid.SetSampleTimeUs(FIXED_PID_SAMPLE_TIME_MS * 1000);
-    _quickPid.SetMode(QuickPID::Control::manual);
+    _outMin = DEFAULT_PID_OUTPUT_MIN;
+    _outMax = DEFAULT_PID_OUTPUT_MAX;
+    (void)_pidCore.setConfig(makeBgaConfig(_outMin, _outMax));
+    (void)_pidCore.setTunings(makeBgaTunings(_kp, _ki, _kd));
+    _pidCore.setMode(PidMode::Manual, 0.0f);
     _automatic = false;
     _output = 0.0f;
 }
@@ -66,7 +85,7 @@ void PIDController::setTunings(float kp, float ki, float kd) {
     _kp = kp;
     _ki = ki;
     _kd = kd;
-    _quickPid.SetTunings(_kp, _ki, _kd);
+    (void)_pidCore.setTunings(makeBgaTunings(_kp, _ki, _kd));
 }
 
 void PIDController::setSetpoint(float setpoint) {
@@ -84,23 +103,26 @@ void PIDController::setInput(float input) {
 }
 
 // ============================================================================
-// Periodic Computation & Gain Adjustments
+// Periodic Computation & State Reset
 // ============================================================================
 
 bool PIDController::compute() {
     if (!_automatic) {
+        (void)_pidCore.compute(_setpoint, _input, DEFAULT_PID_DT_SEC);
         return false;
     }
-    return _quickPid.Compute();
+    _output = _pidCore.compute(_setpoint, _input, DEFAULT_PID_DT_SEC);
+    return true;
 }
 
 void PIDController::reset() {
-    _quickPid.Reset();
+    _pidCore.reset();
     _output = 0.0f;
-    if (!_automatic) {
+    if (_automatic) {
+        _pidCore.setMode(PidMode::Auto);
         return;
     }
-    _quickPid.SetMode(QuickPID::Control::timer);
+    _pidCore.setMode(PidMode::Manual, 0.0f);
 }
 
 // ============================================================================
@@ -109,25 +131,35 @@ void PIDController::reset() {
 
 void PIDController::setAutomatic(bool enabled) {
     _automatic = enabled;
-    _quickPid.SetMode(enabled ? QuickPID::Control::timer : QuickPID::Control::manual);
+    _pidCore.setMode(enabled ? PidMode::Auto : PidMode::Manual, _output);
 }
 
 void PIDController::setManualOutput(float percent) {
     if (!std::isfinite(percent)) {
         return;
     }
-    _output = std::clamp(percent, DEFAULT_PID_OUTPUT_MIN, DEFAULT_PID_OUTPUT_MAX);
+    _output = std::clamp(percent, _outMin, _outMax);
     if (_automatic) {
         return;
     }
-    _quickPid.SetOutputSum(_output); // Sync output sum for bumpless transfer when switching back to auto
+    _pidCore.setMode(PidMode::Manual, _output);
+    (void)_pidCore.compute(_setpoint, _input, DEFAULT_PID_DT_SEC);
+}
+
+void PIDController::setOff() {
+    _automatic = false;
+    _output = _outMin;
+    _pidCore.setMode(PidMode::Off);
 }
 
 void PIDController::setOutputLimits(float minPercent, float maxPercent) {
     if (!std::isfinite(minPercent) || !std::isfinite(maxPercent) || minPercent >= maxPercent) {
         return;
     }
-    _quickPid.SetOutputLimits(minPercent, maxPercent);
+    _outMin = minPercent;
+    _outMax = maxPercent;
+    (void)_pidCore.setConfig(makeBgaConfig(_outMin, _outMax));
+    _output = std::clamp(_output, _outMin, _outMax);
 }
 
 } // namespace pid

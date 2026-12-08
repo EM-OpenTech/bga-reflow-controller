@@ -20,9 +20,10 @@
  * @file pid_controller.hpp
  * @brief High-level closed-loop PID temperature controller.
  *
- * Wraps the QuickPID regulation engine tailored for infrared ceramic and quartz heaters.
- * Features 2-DoF Proportional (pOnErrorMeas), Derivative-on-Measurement (dOnMeas),
- * Conditional Anti-Windup (iAwCondition), and deterministic 5 Hz / 200 ms FreeRTOS task synchronization.
+ * Wraps the deterministic PidBasicCore regulation engine tailored for open-air
+ * infrared ceramic and quartz heaters. Features 2-DOF Proportional (b = 1.0f),
+ * Derivative-on-Measurement (c = 0.0f) with PT1 filtering, Tustin integration,
+ * Conditional Anti-Windup (Clamping), and deterministic 5 Hz / 200 ms synchronization.
  *
  * @copyright Copyright (C) 2026 EM-OpenTech, AGPL-3.0-or-later
  * @see https://github.com/EM-OpenTech/bga-reflow-controller
@@ -30,8 +31,8 @@
 
 #pragma once
 
-#include "QuickPID.hpp"
 #include "config/machine_config.hpp"
+#include "pid/pid_basic_core.hpp"
 #include <cstdint>
 
 namespace pid {
@@ -48,18 +49,19 @@ namespace pid {
  * Governed directly by `config::Timing::CONTROL_LOOP_PERIOD_MS` (200 ms / 5 Hz).
  * In ESP-IDF, timing is driven deterministically by FreeRTOS `control_task`
  * running on Core 1 via `vTaskDelayUntil`.
- * QuickPID operates in `Control::timer` mode to synchronize with this task cycle,
- * perfectly matching the MAX31856 160ms 4-sample ADC continuous conversion period.
- *
- * QuickPID uses this sample time internally inside `SetTunings(Kp, Ki, Kd)` to scale:
- *   ki_internal = Ki * (sampleTimeSec)   [e.g. Ki * 0.2s]
- *   kd_internal = Kd / (sampleTimeSec)   [e.g. Kd / 0.2s]
- * Coupling to `config::Timing::CONTROL_LOOP_PERIOD_MS` guarantees that changing the central
- * timing constant automatically re-scales physical PID gains across the entire firmware.
- *
- * Autotuning (`sTune`) uses its own independent microsecond timing via `esp_timer_get_time()`.
+ * `PIDController::compute()` passes `DEFAULT_PID_DT_SEC` (`0.2f` s) directly into
+ * `PidBasicCore::compute()`, matching the MAX31856 160 ms 4-sample ADC continuous
+ * conversion period. Coupling to `config::Timing::CONTROL_LOOP_PERIOD_MS`
+ * guarantees that changing the central timing constant automatically re-scales
+ * discrete PID integration, derivative filtering, and sample steps across the firmware.
  */
 inline constexpr uint32_t FIXED_PID_SAMPLE_TIME_MS = config::Timing::CONTROL_LOOP_PERIOD_MS;
+
+/// Fixed discrete control step in seconds derived from FIXED_PID_SAMPLE_TIME_MS
+inline constexpr float DEFAULT_PID_DT_SEC = static_cast<float>(FIXED_PID_SAMPLE_TIME_MS) / 1000.0f;
+
+/// Light PT1 derivative filter time constant (2 * dt = 0.4s at 5 Hz) matching MAX31856 4-sample timing
+inline constexpr float DEFAULT_PID_DFILTER_TAU_SEC = 2.0f * DEFAULT_PID_DT_SEC;
 
 /// Default minimum heater output power in percent (%)
 inline constexpr float DEFAULT_PID_OUTPUT_MIN = 0.0f;
@@ -74,17 +76,20 @@ inline constexpr float DEFAULT_PID_OUTPUT_MAX = 100.0f;
  * Configured specifically for high thermal inertia systems (open-air ceramic
  * infrared heaters) to prevent overshoots and derivative spikes during step transitions.
  *
- * Features for Ceramic Heater Reflow:
- *   - 2-DoF Proportional (pOnErrorMeas): 50% Error Drive + 50% Measurement Damping
- *   - Derivative on Measurement (dOnMeas): Prevents derivative kicks on ramp steps and acts as slope brake
- *   - Conditional Anti-Windup (iAwCondition): Halts integral accumulation on actuator saturation
- *   - Deterministic 5 Hz FreeRTOS task synchronization (Control::timer mode)
+ * Features for Ceramic Heater Reflow (via PidBasicCore):
+ *   - 2-DoF Proportional (setpointWeightP = 1.0f): Full error drive for accurate ramp tracking
+ *   - Derivative on Measurement (setpointWeightD = 0.0f) + PT1 filter (tau = 2 * dt):
+ *     Prevents derivative kicks on ramp steps and suppresses thermocouple noise
+ *   - Tustin Trapezoidal Integration + Conditional Anti-Windup (Clamping):
+ *     Accurate discrete integration and saturation protection at 0–100% limits
+ *   - Deterministic 5 Hz FreeRTOS task synchronization (`DEFAULT_PID_DT_SEC`)
  *
  * CROSS-REFERENCED with:
  *   - config::MachineSettings  (machine_config.hpp) -> topKp/Ki/Kd, bottomKp/Ki/Kd
  *   - config::PidLibrary       (machine_config.hpp) -> Gain Scheduling Interpolation
+ *   - pid::PidBasicCore        (pid_basic_core.hpp) -> Underlying 2-DOF Parallel PID Engine
  *   - pid::PidAutotuner        (pid_autotuner.hpp)  -> Tuning Results Destination
- *   - main::AppController      (app_controller.hpp) -> Synchronous Control Task
+ *   - main::control_task       (control_task.cpp)   -> Synchronous 5 Hz Control Task
  */
 class PIDController {
 public:
@@ -99,7 +104,7 @@ public:
 
     /**
      * @brief Initialize the PID controller parameters and output limits.
-     * Operates strictly on a fixed 200ms FreeRTOS cycle.
+     * Operates strictly on the fixed 200 ms FreeRTOS cycle (`DEFAULT_PID_DT_SEC`).
      */
     void begin();
 
@@ -124,8 +129,8 @@ public:
     void setInput(float input);
 
     /**
-     * @brief Calculate PID output. Should be called periodically in the control loop.
-     * @return true if a new PID calculation was computed, false if sample time hasn't elapsed.
+     * @brief Calculate PID output for one fixed 200 ms control step.
+     * @return true if automatic regulation computed a new output, false if in Manual/Off mode.
      */
     bool compute();
 
@@ -145,6 +150,11 @@ public:
      * @param percent Output power in percent (clamped to configured limits)
      */
     void setManualOutput(float percent);
+
+    /**
+     * @brief Disable controller explicitly into PidMode::Off (forces output to minimum limit).
+     */
+    void setOff();
 
     /**
      * @brief Set output min/max limits in percent (default: 0.0% to 100.0%).
@@ -205,40 +215,48 @@ public:
     // Detailed term diagnostic inspection (P, I, D breakdown)
     /**
      * @brief Get proportional component contribution of output.
-     * @return P-term value
+     * @return P-term value in percent
      */
-    [[nodiscard]] float getPterm() const { return _quickPid.GetPterm(); }
+    [[nodiscard]] float getPterm() const { return _pidCore.getTelemetry().pTermPercent; }
 
     /**
      * @brief Get integral component contribution of output.
-     * @return I-term value
+     * @return I-term value in percent
      */
-    [[nodiscard]] float getIterm() const { return _quickPid.GetIterm(); }
+    [[nodiscard]] float getIterm() const { return _pidCore.getTelemetry().iTermPercent; }
 
     /**
      * @brief Get derivative component contribution of output.
-     * @return D-term value
+     * @return D-term value in percent
      */
-    [[nodiscard]] float getDterm() const { return _quickPid.GetDterm(); }
+    [[nodiscard]] float getDterm() const { return _pidCore.getTelemetry().dTermPercent; }
 
     /**
-     * @brief Get total internal output summation.
-     * @return Output sum value
+     * @brief Get total clamped output from PidBasicCore telemetry.
+     * @return Output percentage (0.0% - 100.0%)
      */
-    [[nodiscard]] float getOutputSum() const { return _quickPid.GetOutputSum(); }
+    [[nodiscard]] float getOutputSum() const { return _pidCore.getTelemetry().outputPercent; }
+
+    /**
+     * @brief Inspect the underlying PidBasicCore instance (read-only).
+     * @return Const reference to PidBasicCore
+     */
+    [[nodiscard]] const PidBasicCore& getCore() const noexcept { return _pidCore; }
 
 private:
-    float _input = 0.0f;     ///< Current filtered process temperature input (°C)
-    float _output = 0.0f;    ///< Computed control output power percentage (0.0% - 100.0%)
-    float _setpoint = 0.0f;  ///< Active target setpoint temperature (°C)
+    float _input = 0.0f;                    ///< Current filtered process temperature input (°C)
+    float _output = 0.0f;                   ///< Computed control output power percentage (0.0% - 100.0%)
+    float _setpoint = 0.0f;                 ///< Active target setpoint temperature (°C)
 
-    float _kp = 2.0f;        ///< Proportional gain
-    float _ki = 0.05f;       ///< Integral gain
-    float _kd = 1.0f;        ///< Derivative gain
+    float _kp = 2.0f;                       ///< Proportional gain
+    float _ki = 0.05f;                      ///< Integral gain
+    float _kd = 1.0f;                       ///< Derivative gain
 
-    bool _automatic = false; ///< Regulation mode (true = Auto PID, false = Manual)
+    float _outMin = DEFAULT_PID_OUTPUT_MIN; ///< Active minimum output clamp (%)
+    float _outMax = DEFAULT_PID_OUTPUT_MAX; ///< Active maximum output clamp (%)
+    bool _automatic = false;                ///< Regulation mode (true = Auto PID, false = Manual/Off)
 
-    QuickPID _quickPid;      ///< Underlying QuickPID calculation engine instance
+    PidBasicCore _pidCore;                  ///< Underlying deterministic 2-DOF PidBasicCore engine
 };
 
 } // namespace pid

@@ -265,9 +265,8 @@ SPDX-License-Identifier: AGPL-3.0-or-later
   // SPDX-FileCopyrightText: 2026 EM-OpenTech
   // SPDX-License-Identifier: AGPL-3.0-or-later
   ```
-- **Third-Party Libraries (`QuickPID` & `sTune`):**
-  - MUST maintain their dual-license header:
-    - QuickPID: `SPDX-FileCopyrightText: 2023 David Lloyd <dlloydev@testcor.ca>` + `MIT AND AGPL-3.0-or-later`
+- **Third-Party Library (`sTune`):**
+  - MUST maintain its dual-license header:
     - sTune: `SPDX-FileCopyrightText: 2022 Dlloydev <dlloydev@testcor.ca>` + `MIT AND AGPL-3.0-or-later`
   - NEVER change third-party libraries to pure AGPL.
 
@@ -486,3 +485,14 @@ Frontend code strictly adheres to a uniform 3-level comment hierarchy tailored t
 - **Automated Frontend Auditing:** `python3 tools/check_frontend.py` validates web standards: scans for forbidden `var`, enforces strict equality, verifies complete I18n translation key coverage against `assets/lang/de.js`, bans external CDNs, and verifies flash ROM budget constraints (< 160 KB total gzipped assets).
 - **Bundling & Gzip Compression:** `python3 tools/pack_web.py` concatenates CSS and JS modules according to their dependency order and compresses them with Level-9 Gzip into `components/web/build_assets/` (`style.css.gz`, `app.js.gz`).
 - **Embedded Performance:** The ESP32 serves only 4 pre-gzipped static files (`index.html.gz`, `style.css.gz`, `app.js.gz`, `chart.min.js.gz`), maximizing memory efficiency and minimizing HTTP connection overhead.
+
+---
+
+## 10. Planning, Method Selection & Architectural Decision Protocol
+
+- **Explicit Method Exploration Before Implementation:**
+  - Whenever new features, control algorithms, or requirements are introduced or substantially modified, AI agents MUST NOT silently pick a single approach or jump straight into coding.
+  - Instead, present a structured overview of the **available methods/architectures in the domain** (pros, cons, complexity, and suitability for ESP32-S3 / open BGA rework hardware) and **explicitly ask the user** which method(s) or combination they want to adopt.
+- **Mandatory Implementation Plan with Decision Rationale:**
+  - For every non-trivial feature, redesign, or algorithmic replacement, write an implementation plan artifact before editing code.
+  - The plan MUST document not only the technical steps and affected files, but also the **reasoning, hardware/physics trade-offs, and key conclusions from the chat discussion** that led to the chosen design (so future sessions and contributors understand *why* a decision was made, not just *what* was built).

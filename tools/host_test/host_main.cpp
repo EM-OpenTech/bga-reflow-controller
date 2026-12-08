@@ -14,6 +14,7 @@ extern void run_config_tests();
 extern void run_output_tests();
 extern void run_safety_tests();
 extern void run_pid_tests();
+extern void run_pid_basic_core_tests();
 extern void run_autotuner_tests();
 extern void run_fsm_tests();
 extern void run_simulation_tests();
@@ -71,6 +72,7 @@ int main() {
 
     printf("\n--> [4/12] Running PID Controller Tests...\n");
     run_pid_tests();
+    run_pid_basic_core_tests();
 
     printf("\n--> [5/12] Running PID Autotuner Tests...\n");
     run_autotuner_tests();
