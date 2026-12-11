@@ -35,7 +35,6 @@ INCLUDES = [
     "-I", str(REPO_ROOT / "components" / "sTune-2.4.0_Library"),
     "-I", str(REPO_ROOT / "components" / "fsm" / "include"),
     "-I", str(REPO_ROOT / "components" / "simulation" / "include"),
-    "-I", str(REPO_ROOT / "components" / "filter" / "include"),
     "-I", str(REPO_ROOT / "components" / "sensor" / "include"),
     "-I", str(REPO_ROOT / "components" / "input" / "include"),
     "-I", str(REPO_ROOT / "components" / "storage" / "include"),
@@ -77,10 +76,9 @@ SOURCES = [
     # Simulation
     str(REPO_ROOT / "components" / "simulation" / "thermal_simulator.cpp"),
     str(REPO_ROOT / "components" / "simulation" / "test" / "test_simulation.cpp"),
-    # Filter
-    str(REPO_ROOT / "components" / "filter" / "filter_chain.cpp"),
-    str(REPO_ROOT / "components" / "filter" / "test" / "test_filter.cpp"),
-    # Sensor
+    # Sensor & Signal Filter
+    str(REPO_ROOT / "components" / "sensor" / "filter_chain.cpp"),
+    str(REPO_ROOT / "components" / "sensor" / "test" / "test_filter.cpp"),
     str(REPO_ROOT / "components" / "sensor" / "max31856.cpp"),
     str(REPO_ROOT / "components" / "sensor" / "test" / "test_sensor.cpp"),
     # Input

@@ -32,7 +32,6 @@ INCLUDES = [
     "-I", str(REPO_ROOT / "components" / "pid" / "include"),
     "-I", str(REPO_ROOT / "components" / "sTune-2.4.0_Library"),
     "-I", str(REPO_ROOT / "components" / "fsm" / "include"),
-    "-I", str(REPO_ROOT / "components" / "filter" / "include"),
     "-I", str(REPO_ROOT / "components" / "sensor" / "include"),
     "-I", str(REPO_ROOT / "components" / "web" / "include"),
     "-I", str(REPO_ROOT / "main" / "include"),
@@ -53,7 +52,7 @@ SOURCES = [
     str(REPO_ROOT / "components" / "sTune-2.4.0_Library" / "sTan.cpp"),
     str(REPO_ROOT / "components" / "sTune-2.4.0_Library" / "sTune.cpp"),
     str(REPO_ROOT / "components" / "fsm" / "step_runner.cpp"),
-    str(REPO_ROOT / "components" / "filter" / "filter_chain.cpp"),
+    str(REPO_ROOT / "components" / "sensor" / "filter_chain.cpp"),
     str(REPO_ROOT / "components" / "fsm" / "cooling_controller.cpp"),
     str(REPO_ROOT / "components" / "fsm" / "reflow_fsm.cpp"),
 ]

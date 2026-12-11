@@ -17,6 +17,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+* **Merged `filter` Component into `sensor` & Cleaned Third-Party Notices (`components/sensor`, `main`, `tools`, `THIRD-PARTY-NOTICES.md`)**:
+  * **Consolidated Signal Conditioning into `components/sensor`:** Moved `filter_chain.hpp`, `filter_chain.cpp`, and `test_filter.cpp` 1:1 from `components/filter` into `components/sensor`, registered `filter_chain.cpp` in `components/sensor/CMakeLists.txt`, and removed the standalone `filter` component and `REQUIRES` entries across `components/sensor`, `main/CMakeLists.txt`, `run_host_tests.py`, and `run_tsan_test.py`.
+  * **Third-Party License Notice Cleanup (`THIRD-PARTY-NOTICES.md`):** Removed the obsolete `QuickPID` entry and renumbered the remaining third-party notices (1–8).
+
 * **Replaced `QuickPID` with Custom `PidBasicCore` Engine (`components/pid`, `tools`, `AGENTS.md`)**:
   * **Deterministic 2-DOF Parallel PID Core (`pid_types.hpp`, `pid_basic_core.hpp`, `src/pid_basic_core.cpp`, `README-Pid-Core.md`):** Added an allocation-free 2-DOF Parallel PID engine (`ISA TR5.9-2023`) featuring bumpless parameter/mode transfers (`Off`, `Manual`, `Auto`), selectable Backward Euler / Tustin integration, PT1 derivative filtering, Clamping / Back-Calculation anti-windup, and `NaN`/`dt` safety guards.
   * **Rebuilt `PIDController` Facade (`pid_controller.hpp`, `src/pid_controller.cpp`, `CMakeLists.txt`):** Removed the `QuickPID-3.1.9_Library` dependency from `components/pid` and test runners, configuring `PidBasicCore` with `Tustin` integration, `Clamping` anti-windup, `setpointWeightP = 1.0f`, `setpointWeightD = 0.0f`, `DEFAULT_PID_DT_SEC` (`config::Timing::CONTROL_LOOP_PERIOD_MS` = `200 ms`), `DEFAULT_PID_DFILTER_TAU_SEC = 2 * dt`, and explicit `setOff()`.
