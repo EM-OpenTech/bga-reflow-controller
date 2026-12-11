@@ -41,7 +41,6 @@ extern void run_config_tests();
 extern void run_simulation_tests();
 extern void run_output_tests();
 extern void run_pid_tests();
-extern void run_autotuner_tests();
 extern void run_safety_tests();
 extern void run_filter_tests();
 extern void run_sensor_tests();
@@ -91,8 +90,6 @@ bool runAllUnitTests() {
     run_output_tests();
     vTaskDelay(pdMS_TO_TICKS(1));
     run_pid_tests();
-    vTaskDelay(pdMS_TO_TICKS(1));
-    run_autotuner_tests();
     vTaskDelay(pdMS_TO_TICKS(1));
     run_safety_tests();
     vTaskDelay(pdMS_TO_TICKS(1));

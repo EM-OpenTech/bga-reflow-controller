@@ -11,7 +11,6 @@ if(CONFIG_REFLOW_ENABLE_UNIT_TESTS)
         "../components/simulation/test/test_simulation.cpp"
         "../components/output/test/test_output.cpp"
         "../components/pid/test/test_pid.cpp"
-        "../components/pid/test/test_autotuner.cpp"
         "../components/safety/test/test_safety.cpp"
         "../components/sensor/test/test_filter.cpp"
         "../components/sensor/test/test_sensor.cpp"

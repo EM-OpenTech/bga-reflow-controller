@@ -265,10 +265,8 @@ SPDX-License-Identifier: AGPL-3.0-or-later
   // SPDX-FileCopyrightText: 2026 EM-OpenTech
   // SPDX-License-Identifier: AGPL-3.0-or-later
   ```
-- **Third-Party Library (`sTune`):**
-  - MUST maintain its dual-license header:
-    - sTune: `SPDX-FileCopyrightText: 2022 Dlloydev <dlloydev@testcor.ca>` + `MIT AND AGPL-3.0-or-later`
-  - NEVER change third-party libraries to pure AGPL.
+- **All Proprietary Source/Header Files:**
+  - Use `SPDX-FileCopyrightText: 2026 EM-OpenTech` + `SPDX-License-Identifier: AGPL-3.0-or-later`.
 
 ---
 

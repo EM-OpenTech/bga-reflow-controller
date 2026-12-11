@@ -27,7 +27,6 @@
 #include "web/control_routes.hpp"
 #include "cJSON.h"
 #include "esp_log.h"
-#include "pid/pid_autotuner.hpp"
 #include "system_context.hpp"
 #include "web/api_context.hpp"
 #include "web/fsm_command_queue.hpp"
@@ -66,18 +65,18 @@ bool checkSensorHealthOrReject(httpd_req_t* req, const ApiContext& ctx, const ch
 
 [[nodiscard]] constexpr uint8_t parseAutotuneMethod(std::string_view methodStr) {
     if (methodStr == "zn") {
-        return 0; // sTune::ZN_PID
+        return 0;
     }
     if (methodStr == "damped_osc") {
-        return 1; // sTune::DampedOsc_PID
+        return 1;
     }
     if (methodStr == "no_overshoot") {
-        return 2; // sTune::NoOvershoot_PID
+        return 2;
     }
     if (methodStr == "cohen_coon") {
-        return 3; // sTune::CohenCoon_PID
+        return 3;
     }
-    return 4;     // Default: sTune::Mixed_PID
+    return 4;
 }
 
 bool postOrFail(httpd_req_t* req, const FsmCommand& cmd, const char* actionName) {
@@ -252,9 +251,8 @@ esp_err_t handleAutotune(httpd_req_t* req, const cJSON* root, const ApiContext& 
         return ESP_OK;
     }
 
-    ESP_LOGI(TAG, "CMD queued: AUTOTUNE_START (channel=%s, targetTemp=%.1f°C, method=%s [%u])",
-             isTop ? "TOP" : "BOTTOM", static_cast<double>(targetTemp), pid::getTuningMethodName(methodVal),
-             static_cast<unsigned>(methodVal));
+    ESP_LOGI(TAG, "CMD queued: AUTOTUNE_START (channel=%s, targetTemp=%.1f°C, method=%u)", isTop ? "TOP" : "BOTTOM",
+             static_cast<double>(targetTemp), static_cast<unsigned>(methodVal));
     return ApiContext::sendJsonSuccess(req);
 }
 

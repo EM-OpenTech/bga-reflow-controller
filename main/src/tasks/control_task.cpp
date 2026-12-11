@@ -151,27 +151,9 @@ void executeCommandReflow(ControlTaskContext* ctx) {
 }
 
 void executeCommandAutotune(ControlTaskContext* ctx, const FsmCommand& cmd) {
-    if (ctx->safety.hasFault()) {
-        ESP_LOGE(TAG, "CMD: AUTOTUNE rejected – active safety fault: %s", ctx->safety.getFaultString());
-        return;
-    }
-    if (!ctx->settings.simulationMode) {
-        sensor::SensorReading topReading;
-        sensor::SensorReading botReading;
-        ctx->sensorMailbox.getReadings(topReading, botReading);
-        const bool sensorOk = cmd.tuneIsTop ? topReading.isValid : botReading.isValid;
-        if (!sensorOk) {
-            ESP_LOGE(TAG, "CMD: AUTOTUNE rejected – %s thermocouple is disconnected or invalid!",
-                     cmd.tuneIsTop ? "TOP" : "BOTTOM");
-            return;
-        }
-    }
-    applySubsystemsSettings(ctx);
-    clearTelemetryHistory(ctx->context);
-    ctx->fsm.startAutotune(cmd.tuneIsTop, cmd.tuneTargetTemp, cmd.tuneMethod);
-    ESP_LOGI(TAG, "CMD: AUTOTUNE_START (channel=%s, temp=%.1f°C, method=%s [%u])", cmd.tuneIsTop ? "TOP" : "BOTTOM",
-             static_cast<double>(cmd.tuneTargetTemp), pid::getTuningMethodName(cmd.tuneMethod),
-             static_cast<unsigned>(cmd.tuneMethod));
+    (void)ctx;
+    (void)cmd;
+    ESP_LOGW(TAG, "CMD: AUTOTUNE ignored – autotuner disabled while awaiting pid_engine integration");
 }
 
 void executeCommandReloadSettings(ControlTaskContext* ctx, const FsmCommand& cmd) {
@@ -328,19 +310,16 @@ void syncSystemContext(ControlTaskContext* taskCtx, float topTemp, float botTemp
     ctx.bottomPidKi = taskCtx->bottomPid.getKi();
     ctx.bottomPidKd = taskCtx->bottomPid.getKd();
 
-    // Autotune Telemetry
-    ctx.autotuneActive = (taskCtx->fsm.getState() == fsm::ReflowState::AUTOTUNE);
-    ctx.autotuneFinished = taskCtx->fsm.getAutotuner().isFinished();
-    ctx.autotuneIsTop = taskCtx->fsm.getAutotuner().isTop();
-    ctx.autotuneMethod = static_cast<uint8_t>(taskCtx->fsm.getAutotuner().getTuningMethod());
-    ctx.autotuneProgress = taskCtx->fsm.getAutotuner().getProgressPercent();
-    ctx.autotuneTargetTemp = taskCtx->fsm.getAutotuner().getTargetTemp();
+    // Autotune Telemetry (placeholder while awaiting pid_engine integration)
+    ctx.autotuneActive = false;
+    ctx.autotuneFinished = false;
+    ctx.autotuneIsTop = true;
+    ctx.autotuneMethod = 0U;
+    ctx.autotuneProgress = 0.0f;
+    ctx.autotuneTargetTemp = 0.0f;
     ctx.autotuneKp = 0.0f;
     ctx.autotuneKi = 0.0f;
     ctx.autotuneKd = 0.0f;
-    if (ctx.autotuneFinished) {
-        taskCtx->fsm.getAutotuner().getResults(ctx.autotuneKp, ctx.autotuneKi, ctx.autotuneKd);
-    }
 
     // Copy Step Markers
     ctx.stepMarkers.clear();
@@ -394,12 +373,6 @@ void controlTask(void* pvParameters) {
         ctx->fsm.update(topTemp, botTemp, DT_MS);
 
         fsm::ReflowState currentFsmState = ctx->fsm.getState();
-        if (prevFsmState == fsm::ReflowState::AUTOTUNE && currentFsmState != fsm::ReflowState::AUTOTUNE) {
-            if (ctx->fsm.getAutotuner().isFinished()) {
-                ctx->storage.savePidLibrary(ctx->fsm.getPidLibrary());
-                ESP_LOGI(TAG, "AUTOTUNE completed – auto-saved new PID gains to LittleFS.");
-            }
-        }
         if (prevFsmState != fsm::ReflowState::IDLE && currentFsmState == fsm::ReflowState::IDLE) {
             applySubsystemsSettings(ctx);
         }

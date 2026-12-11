@@ -251,38 +251,11 @@ void ReflowFSM::resetFault() {
 }
 
 bool ReflowFSM::startAutotune(bool isTop, float targetTemp, uint8_t method) {
-    if (!canStartAutotune()) {
-        ESP_LOGW(TAG, "startAutotune() rejected – FSM must be in IDLE (current: %s)", getStateString());
-        return false;
-    }
-
-    if (_outputs.isInhibited()) {
-        ESP_LOGE(TAG, "startAutotune() rejected – hardware SSR output inhibit is active!");
-        return false;
-    }
-
-    _totalElapsedMs = 0;
-    _talAccumMs = 0;
-    _markerCount = 0;
-    _preheatHoldElapsedMs = 0;
-
-    _topPid.setAutomatic(false);
-    _topPid.setManualOutput(0.0f);
-    _bottomPid.setAutomatic(false);
-    _bottomPid.setManualOutput(0.0f);
-
-    float startTemp = isTop ? _lastTopTemp : _lastBottomTemp;
-    const auto tuningMethod = (method <= static_cast<uint8_t>(sTune::Mixed_PID))
-                                  ? static_cast<sTune::TuningMethod>(method)
-                                  : sTune::Mixed_PID;
-    _autotuner.begin(isTop, targetTemp, startTemp, tuningMethod);
-
-    _state = ReflowState::AUTOTUNE;
-    ESP_LOGI(TAG, "Started AUTOTUNE for %s heater at %.1f°C (method=%s [%u])", isTop ? "TOP" : "BOTTOM",
-             static_cast<double>(targetTemp), pid::getTuningMethodName(tuningMethod),
-             static_cast<unsigned>(tuningMethod));
-
-    return true;
+    (void)isTop;
+    (void)targetTemp;
+    (void)method;
+    ESP_LOGW(TAG, "startAutotune() rejected – autotuner disabled while awaiting pid_engine integration");
+    return false;
 }
 
 void ReflowFSM::stopAutotune() {
@@ -290,11 +263,10 @@ void ReflowFSM::stopAutotune() {
         return;
     }
 
-    _autotuner.abort();
     _topPid.setManualOutput(0.0f);
     _bottomPid.setManualOutput(0.0f);
     enterCooling();
-    ESP_LOGI(TAG, "Autotune stopped by user -> entering COOLING");
+    ESP_LOGI(TAG, "Autotune stopped -> entering COOLING");
 }
 
 bool ReflowFSM::enterBackupState() {
@@ -538,58 +510,14 @@ void ReflowFSM::handleStateFault(float topTemp, float bottomTemp) {
 }
 
 void ReflowFSM::handleStateAutotune(float topTemp, float bottomTemp) {
-    float outPower = 0.0f;
-    float currTemp = _autotuner.isTop() ? topTemp : bottomTemp;
-    bool running = _autotuner.step(currTemp, outPower);
-
+    (void)topTemp;
+    (void)bottomTemp;
     _topPid.setAutomatic(false);
-    _topPid.setManualOutput(_autotuner.isTop() ? outPower : 0.0f);
+    _topPid.setManualOutput(0.0f);
     _bottomPid.setAutomatic(false);
-    _bottomPid.setManualOutput(_autotuner.isTop() ? 0.0f : outPower);
-
-    // Guard: Continue stepping while autotune is actively oscillating
-    if (running) {
-        return;
-    }
-
-    if (_autotuner.isFinished()) {
-        saveAutotuneGains();
-    }
-
+    _bottomPid.setManualOutput(0.0f);
     enterCooling();
-    ESP_LOGI(TAG, "AUTOTUNE ended – entered COOLING");
-}
-
-void ReflowFSM::saveAutotuneGains() {
-    _autotuner.applyResults(_autotuner.isTop() ? _topPid : _bottomPid);
-
-    float tunedKp = 0.0f;
-    float tunedKi = 0.0f;
-    float tunedKd = 0.0f;
-    _autotuner.getResults(tunedKp, tunedKi, tunedKd);
-    float tunedTemp = _autotuner.getTargetTemp();
-
-    auto& pts = _autotuner.isTop() ? _pidLibrary.top : _pidLibrary.bottom;
-
-    // Check if an existing point matches the tuned temperature
-    auto it = std::ranges::find_if(
-        pts, [tunedTemp](const config::PidPoint& pt) { return std::fabs(pt.temp - tunedTemp) < 1.0f; });
-    if (it != pts.end()) {
-        it->kp = tunedKp;
-        it->ki = tunedKi;
-        it->kd = tunedKd;
-        return;
-    }
-
-    // Add new point if capacity permits
-    if (pts.size() >= config::Limits::MAX_PID_POINTS) {
-        ESP_LOGW(TAG, "Autotune complete: PID library at capacity (%zu points), point omitted",
-                 config::Limits::MAX_PID_POINTS);
-        return;
-    }
-
-    pts.push_back({tunedTemp, tunedKp, tunedKi, tunedKd});
-    std::ranges::sort(pts, [](const config::PidPoint& a, const config::PidPoint& b) { return a.temp < b.temp; });
+    ESP_LOGW(TAG, "AUTOTUNE state inactive – entered COOLING");
 }
 
 // ============================================================================
@@ -695,9 +623,6 @@ float ReflowFSM::getTopSetpoint() const {
     if (_state == ReflowState::SOAK || _state == ReflowState::REFLOW) {
         return _topRunner.getCurrentSetpoint();
     }
-    if (_state == ReflowState::AUTOTUNE && _autotuner.isTop()) {
-        return _autotuner.getTargetTemp();
-    }
     return 0.0f;
 }
 
@@ -707,9 +632,6 @@ float ReflowFSM::getBottomSetpoint() const {
     }
     if (_state == ReflowState::SOAK || _state == ReflowState::REFLOW) {
         return _currentBottomSetpoint;
-    }
-    if (_state == ReflowState::AUTOTUNE && !_autotuner.isTop()) {
-        return _autotuner.getTargetTemp();
     }
     return 0.0f;
 }

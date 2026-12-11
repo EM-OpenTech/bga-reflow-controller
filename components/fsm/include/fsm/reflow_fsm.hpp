@@ -35,7 +35,6 @@
 #include "fsm/step_runner.hpp"
 #include "output/buzzer_player.hpp"
 #include "output/output_manager.hpp"
-#include "pid/pid_autotuner.hpp"
 #include "pid/pid_controller.hpp"
 #include <algorithm>
 #include <array>
@@ -72,7 +71,7 @@ enum class ReflowState : uint8_t {
     COOLING = 4,  ///< Both heaters OFF; fan manages cooldown to coolingSafeTemp
     DONE = 5,     ///< Process complete; buzzer notification; hold -> IDLE
     FAULT = 6,    ///< Emergency fault: SSR inhibit active; fan runs if T > coolingSafeTemp
-    AUTOTUNE = 7, ///< PID Autotune mode (sTune execution)
+    AUTOTUNE = 7, ///< PID Autotune mode (awaiting pid_engine integration)
     BACKUP = 8    ///< Maintenance/Backup state
 };
 
@@ -287,16 +286,8 @@ public:
     [[nodiscard]] const config::PidLibrary& getPidLibrary() const { return _pidLibrary; }
     config::PidLibrary& getPidLibrary() { return _pidLibrary; }
 
-    [[nodiscard]] const pid::PidAutotuner& getAutotuner() const { return _autotuner; }
-    pid::PidAutotuner& getAutotuner() { return _autotuner; }
-
     [[nodiscard]] const output::BuzzerPlayer& getBuzzer() const { return _buzzer; }
     output::BuzzerPlayer& getBuzzer() { return _buzzer; }
-
-    /**
-     * @brief Persist autotune results into PidLibrary if finished.
-     */
-    void saveAutotuneGains();
 
 private:
     const config::MachineSettings& _settings;
@@ -321,7 +312,6 @@ private:
     uint32_t _doneElapsedMs = 0;
     uint32_t _preheatHoldElapsedMs = 0;
 
-    pid::PidAutotuner _autotuner;
     config::PidLibrary _pidLibrary;
 
     float _preheatHoldTemp = 0.0f;

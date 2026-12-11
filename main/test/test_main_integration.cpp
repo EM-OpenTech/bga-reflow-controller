@@ -32,6 +32,7 @@
 #include "system_context.hpp"
 #include "unity.h"
 #include "web/fsm_command_queue.hpp"
+#include <cstring>
 
 // 1. SystemContext Defaults & Initialization Test
 static void test_main_system_context_init() {
@@ -83,7 +84,7 @@ static void test_main_firmware_version_descriptor() {
 #ifdef PROJECT_VER
     TEST_ASSERT_EQUAL_STRING(PROJECT_VER, desc->version);
 #endif
-    TEST_ASSERT_GREATER_THAN_UINT32(0, strlen(desc->version));
+    TEST_ASSERT_GREATER_THAN_UINT32(0, std::strlen(desc->version));
     TEST_ASSERT_EQUAL_STRING("bga_reflow_controller", desc->project_name);
     TEST_ASSERT_NOT_NULL(desc->idf_ver);
 }

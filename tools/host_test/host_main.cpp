@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // ============================================================================
 
-#include "unity.h"
+#include "unity/unity.h"
 #include <cstdio>
 
 // ============================================================================
@@ -15,7 +15,6 @@ extern void run_output_tests();
 extern void run_safety_tests();
 extern void run_pid_tests();
 extern void run_pid_basic_core_tests();
-extern void run_autotuner_tests();
 extern void run_fsm_tests();
 extern void run_simulation_tests();
 extern void run_filter_tests();
@@ -74,10 +73,7 @@ int main() {
     run_pid_tests();
     run_pid_basic_core_tests();
 
-    printf("\n--> [5/12] Running PID Autotuner Tests...\n");
-    run_autotuner_tests();
-
-    printf("\n--> [6/12] Running Reflow FSM & StepRunner Tests...\n");
+    printf("\n--> [5/12] Running Reflow FSM & StepRunner Tests...\n");
     run_fsm_tests();
 
     printf("\n--> [7/13] Running Thermal Simulator Tests...\n");

@@ -83,7 +83,6 @@ PROPRIETARY_DIRS = (
     "/components/simulation/",
     "/components/storage/",
     "/components/web/",
-    "/components/sTune-2.4.0_Library/",
 )
 
 # Skip test translation units from the firmware scan

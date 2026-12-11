@@ -4,11 +4,9 @@
 idf_component_register(
     SRCS
         "src/pid_controller.cpp"
-        "src/pid_autotuner.cpp"
         "src/pid_basic_core.cpp"
     INCLUDE_DIRS "include"
     REQUIRES
-        "sTune-2.4.0_Library"
         "config"
     PRIV_REQUIRES
         "log"

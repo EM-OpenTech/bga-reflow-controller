@@ -32,7 +32,6 @@ INCLUDES = [
     "-I", str(REPO_ROOT / "components" / "output" / "include"),
     "-I", str(REPO_ROOT / "components" / "safety" / "include"),
     "-I", str(REPO_ROOT / "components" / "pid" / "include"),
-    "-I", str(REPO_ROOT / "components" / "sTune-2.4.0_Library"),
     "-I", str(REPO_ROOT / "components" / "fsm" / "include"),
     "-I", str(REPO_ROOT / "components" / "simulation" / "include"),
     "-I", str(REPO_ROOT / "components" / "sensor" / "include"),
@@ -60,14 +59,10 @@ SOURCES = [
     str(REPO_ROOT / "components" / "safety" / "safety_watchdog.cpp"),
     str(REPO_ROOT / "components" / "safety" / "test" / "test_safety.cpp"),
     # PID & Tuners
-    str(REPO_ROOT / "components" / "sTune-2.4.0_Library" / "sTan.cpp"),
-    str(REPO_ROOT / "components" / "sTune-2.4.0_Library" / "sTune.cpp"),
     str(REPO_ROOT / "components" / "pid" / "src" / "pid_basic_core.cpp"),
     str(REPO_ROOT / "components" / "pid" / "src" / "pid_controller.cpp"),
-    str(REPO_ROOT / "components" / "pid" / "src" / "pid_autotuner.cpp"),
     str(REPO_ROOT / "components" / "pid" / "test" / "test_pid.cpp"),
     str(REPO_ROOT / "components" / "pid" / "test" / "test_pid_basic_core.cpp"),
-    str(REPO_ROOT / "components" / "pid" / "test" / "test_autotuner.cpp"),
     # FSM
     str(REPO_ROOT / "components" / "fsm" / "step_runner.cpp"),
     str(REPO_ROOT / "components" / "fsm" / "cooling_controller.cpp"),

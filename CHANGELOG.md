@@ -17,6 +17,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+* **Removed `sTune` & `PidAutotuner` Pending `pid_engine` Integration (`components/pid`, `components/fsm`, `main`, `components/web`, `tools`, `.gitignore`, `AGENTS.md`, `THIRD-PARTY-NOTICES.md`)**:
+  * **Removed `sTune` & `PidAutotuner` Wrapper:** Deleted `pid_autotuner.hpp`, `src/pid_autotuner.cpp`, and `test_autotuner.cpp`; removed `sTune-2.4.0_Library` from `components/pid/CMakeLists.txt`, `run_host_tests.py`, `run_tsan_test.py`, `run_clang_tidy.py`, `AGENTS.md`, and `THIRD-PARTY-NOTICES.md`, and untracked `components/sTune-2.4.0_Library` via `.gitignore`.
+  * **FSM & Control Loop Placeholder (`reflow_fsm.hpp/.cpp`, `control_task.cpp`, `control_routes.cpp`, `test_fsm.cpp`):** Kept `ReflowState::AUTOTUNE`, command queue, and WebSocket telemetry contracts intact while disabling autotune execution (`ReflowFSM::startAutotune()` logs and returns `false`; `control_task.cpp` reports inactive autotune telemetry) until the upcoming `pid_engine` autotuner is integrated.
+
 * **Merged `filter` Component into `sensor` & Cleaned Third-Party Notices (`components/sensor`, `main`, `tools`, `THIRD-PARTY-NOTICES.md`)**:
   * **Consolidated Signal Conditioning into `components/sensor`:** Moved `filter_chain.hpp`, `filter_chain.cpp`, and `test_filter.cpp` 1:1 from `components/filter` into `components/sensor`, registered `filter_chain.cpp` in `components/sensor/CMakeLists.txt`, and removed the standalone `filter` component and `REQUIRES` entries across `components/sensor`, `main/CMakeLists.txt`, `run_host_tests.py`, and `run_tsan_test.py`.
   * **Third-Party License Notice Cleanup (`THIRD-PARTY-NOTICES.md`):** Removed the obsolete `QuickPID` entry and renumbered the remaining third-party notices (1–8).
