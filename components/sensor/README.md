@@ -2,7 +2,11 @@
 
 High-reliability, deterministic hardware driver for the **Maxim Integrated / Analog Devices MAX31856** precision thermocouple converter IC, operating natively on **ESP-IDF v6.0.2** and **FreeRTOS** for the **BGA Reflow Controller**.
 
-This component manages hardware SPI bus communication, dual-channel temperature sensing (Top Heater and Bottom Heater), cold junction compensation, hardware mains notch filtering, software exponential moving average (EMA) smoothing, multi-sample fault deglitching, and automatic brownout / Power-On Reset (POR) recovery.
+This component manages hardware SPI bus communication, dual-channel temperature sensing (Top Heater and Bottom Heater), cold junction compensation, hardware mains notch filtering, modular software signal conditioning (`+TC Offset -> MedianFilter -> EmaFilter`), multi-sample fault deglitching, and automatic brownout / Power-On Reset (POR) recovery.
+
+It is split into two cleanly decoupled sub-modules with hardware-agnostic type legends:
+* **`sensor`** (`include/sensor/max31856_types.hpp`, `include/sensor/max31856.hpp`, `max31856.cpp`): Hardware SPI driver and register-level fault handling.
+* **`filter`** (`include/filter/filter_types.hpp`, `include/filter/filter_chain.hpp`, `filter_chain.cpp`): Pure C++20 signal conditioning (`MedianFilter`, `EmaFilter`, `FilterChain`) with zero hardware dependencies.
 
 ---
 
@@ -64,8 +68,8 @@ Accurate, low-latency, and noise-immune temperature sensing is the safety-critic
   * `input_delay_ns = 0`: 0 ns. The legacy 80 ns artificial phase offset was a workaround for classic ESP32 timing issues and is unnecessary/counterproductive on the ESP32-S3 GPSPI bus at 200 kHz.
 
 > [!WARNING]
-> **ESP32-S3 N16R8 Octal PSRAM Hardware Conflict Guard:**  
-> On ESP32-S3 modules equipped with 8 MB Octal PSRAM (N16R8), **GPIOs 35 through 42 are permanently reserved** for the internal high-speed Octal SPI RAM bus. Assigning any SPI CS, SCLK, MOSI, or MISO signals to pins 35–42 will cause instant system crashes or memory corruption. The hardware design exclusively assigns SPI bus pins outside this range.
+> **ESP32-S3-WROOM-1 N16R8 Octal PSRAM Hardware Conflict Guard:**  
+> On **ESP32-S3-WROOM-1 N16R8** modules (8 MB Octal PSRAM), **GPIOs 35, 36, and 37** are permanently occupied internally by the Octal SPI RAM bus (`SPIIO4`–`SPIIO7`, `SPIDQS`) and cannot be used for external peripherals (while GPIOs 38–42 are free on WROOM-1, the project guidelines conservatively avoid the entire **35–42** range across all ESP32-S3 variants). Assigning SPI CS, SCLK, MOSI, or MISO to reserved Octal PSRAM pins will cause instant system crashes or memory corruption.
 
 ---
 
@@ -109,11 +113,14 @@ $$\text{CJTO}_\text{raw} = \text{round}\left(\text{clamp}(\text{offset}, -8.0, 7
 ## 4. Signal Conditioning & Fault Robustness
 
 ### 4.1 Digital Filtering Pipeline
-1. **50 Hz Mains Notch Filter:** Configured in `CR0` bit 0 to reject standard European $50\,\text{Hz}$ power line hum and harmonics.
+1. **50 Hz Mains Notch Filter:** Configured in `CR0` bit 0 to reject standard European $50\,\text{Hz}$ power line hum and harmonics (configurable to $60\,\text{Hz}$).
 2. **Internal 4-Sample Hardware Averaging:** Configured in `CR1` bits 6:4 (`AveragingMode::SAMPLES_4`), providing hardware-level oversampling.
-3. **Exponential Moving Average (EMA) Smoothing:** Software filter smoothing rapid thermal fluctuations:
-   $$y_k = \alpha \cdot x_k + (1 - \alpha) \cdot y_{k-1} \quad (\text{Default } \alpha = 0.3)$$
-   * **Safe Seeding Guard:** The filter will **never seed from 0 °C** during startup if the initial read reports a hardware fault (e.g. open thermocouple). It leaves `_filterInit = false` until the first clean, fault-free reading arrives, preventing slow convergence recovery artifacts.
+3. **Modular Software `FilterChain` (`+TC Offset -> MedianFilter -> EmaFilter`):**
+   * **TC Software Offset (`tcOffsetC`):** Clamped to $[-20.0, +20.0]\,^\circ\text{C}$ and applied before filtering.
+   * **Median Spike Filter (`MedianFilter`, optional):** 3- or 5-sample ring buffer rejecting 1- or 2-tick EMI spikes (`medianFilterEnabled`, default `false`).
+   * **Exponential Moving Average (`EmaFilter`):** Software filter smoothing rapid thermal fluctuations ($\alpha \in [0.01, 1.0]$, default `0.3`):
+     $$y_k = \alpha \cdot x_k + (1 - \alpha) \cdot y_{k-1}$$
+   * **Safe Seeding Guard (`canSeed`):** `EmaFilter` will **never seed from 0 °C** during startup if the initial read reports a hardware fault (e.g. open thermocouple). It leaves `_initialized = false` until the first clean, fault-free reading arrives, preventing slow convergence recovery artifacts. During transient fault deglitching (`rawFault != 0`), the last clean filter state is held so faulted ADC readings never pollute the active filter.
 
 ### 4.2 Multi-Sample Fault Deglitching (`_faultStreak`)
 Thermal couples running near high-current SSR switching circuits can experience transient electromagnetic spikes lasting a single ADC conversion cycle.
@@ -134,13 +141,54 @@ Every 200 ms read cycle executes an **atomic 16-byte burst read** (`0x00` throug
 * Upon detection, the reading is marked invalid (`isValid = false`), the EMA baseline is reset, and `initHardware()` automatically reprograms all registers, restoring continuous conversion on the fly.
 
 ### 4.4 Hardware Readback Verification (`verifyConfig`)
-After boot (`initHardware`) and after every runtime reconfiguration (`applyConfig`), the driver performs a 10-byte burst readback (`CR0` through `CJTO`). It verifies that `CR0`, `CR1`, `MASK`, `CJTO`, and all high/low threshold registers match their target values before reporting success.
+After boot (`initHardware`) and after every runtime reconfiguration (`applyConfig`), the driver performs a 10-byte burst readback (`CR0` through `CJTO`). It verifies that `CR0`, `CR1`, `MASK`, `CJTO`, and all high/low threshold registers match their target values before reporting success. If an SPI write or verification fails inside `applyConfig()`, `_config` is atomically rolled back to its previous state.
 
 ---
 
-## 5. Public API Reference
+## 5. Configuration Handbook & Decision Matrix
 
-Defined in `sensor::MAX31856` ([`components/sensor/include/sensor/max31856.hpp`](include/sensor/max31856.hpp)):
+All configurable parameters, defaults, and valid ranges are defined in the hardware-agnostic type legends:
+* `sensor::MAX31856Config` in [`include/sensor/max31856_types.hpp`](include/sensor/max31856_types.hpp)
+* `filter::FilterConfig` in [`include/filter/filter_types.hpp`](include/filter/filter_types.hpp)
+
+### 5.1 Parameter Reference (Defaults & Valid Limits)
+
+| Parameter | Default | Valid Range / Options | Unit | Description |
+| :--- | :---: | :---: | :---: | :--- |
+| `tcType` | `TYPE_K` | `TYPE_B`, `E`, `J`, `K`, `N`, `R`, `S`, `T` | Enum | Thermocouple probe chemistry (`CR1[3:0]`). |
+| `filter` | `FILTER_50HZ` | `FILTER_50HZ`, `FILTER_60HZ` | Enum | Mains hum notch rejection (`CR0[0]`). |
+| `averaging` | `SAMPLES_4` | `SAMPLES_1`, `2`, `4`, `8`, `16` | Enum | Hardware ADC oversampling (`CR1[6:4]`). Conversion times @ 50 Hz (first / auto): `1`: 169 / 100 ms, `2`: 209 / 120 ms, `4`: 289 / 160 ms, `8`: 449 / 240 ms, `16`: 769 / 400 ms. |
+| `mode` | `CONTINUOUS` | `CONTINUOUS`, `ONE_SHOT` | Enum | Background conversions vs. manual trigger. |
+| `tcHighFaultTempC` | `300.0` | `-2048.0 .. 2047.9375` (`> tcLow`) | °C | Hardware upper TC fault threshold (`LTHFT`). |
+| `tcLowFaultTempC` | `-10.0` | `-2048.0 .. 2047.9375` (`< tcHigh`) | °C | Hardware lower TC fault threshold (`LTLFT`). |
+| `cjHighFaultTempC` | `85.0` | `-128.0 .. 127.0` (`> cjLow`) | °C | Hardware upper cold-junction threshold (`CJHF`). |
+| `cjLowFaultTempC` | `-20.0` | `-128.0 .. 127.0` (`< cjHigh`) | °C | Hardware lower cold-junction threshold (`CJLF`). |
+| `cjOffsetC` | `0.0` | `-8.0 .. +7.9375` ($0.0625$ step) | °C | Hardware cold-junction offset (`CJTO`). |
+| `tcOffsetC` | `0.0` | `-20.0 .. +20.0` | °C | Software thermocouple calibration offset. |
+| `medianFilterEnabled` | `false` | `true` / `false` | Bool | Enables `MedianFilter` spike rejection. |
+| `medianWindowSize` | `3` | `3` or `5` | Samples | `3` rejects 1-tick spikes; `5` rejects 2-tick spikes. |
+| `emaFilterEnabled` | `false` | `true` / `false` | Bool | Enables `EmaFilter` smoothing. |
+| `emaAlpha` | `0.3` | `0.01 .. 1.0` | Factor | `0.1` = strong smoothing / slower readout; `0.8` = light smoothing / fast tracking of true value; `1.0` = no smoothing (raw). |
+| `faultStreakLimit` | `3` | `1 .. 255` | Ticks | Consecutive fault reads before `isValid = false` (at 5 Hz: `3` = 600 ms trip delay, ideal balance against EMI spikes). |
+
+### 5.2 Tuning & Configuration Decision Matrix
+
+| Scenario / Goal | Recommended Setting | Trade-off / Rationale |
+| :--- | :--- | :--- |
+| **EU 230 V / 50 Hz mains** | `filter = FILTER_50HZ` *(Default)* | Maximum 50 Hz SSR/mains hum rejection. Use `FILTER_60HZ` in 60 Hz regions (US/JP). |
+| **Standard 5 Hz (200 ms) PID loop** | `averaging = SAMPLES_4` *(Default)* | Conversion takes ~160 ms (auto mode), fitting cleanly inside the 200 ms loop. `SAMPLES_8`/`16` exceed 200 ms and cause stale reads in continuous 5 Hz polling. |
+| **Fastest response (low lag)** | `averaging = SAMPLES_1` or `2`, `emaAlpha = 0.5 .. 0.8` | Minimal phase lag for fast PID derivative (`D`), but higher high-frequency noise. |
+| **Noisy / long unshielded TC wires** | `medianFilterEnabled = true`, `medianWindowSize = 3`, `emaAlpha = 0.2 .. 0.3` | Rejects single-tick EMI spikes completely without adding exponential lag to normal ramps. Use window `5` only for persistent 2-tick burst noise (adds ~2 ticks / 400 ms delay). |
+| **Raw unconditioned signal (debug)** | `medianFilterEnabled = false`, `emaFilterEnabled = false`, `tcOffsetC = 0.0` | `temperatureC` equals `rawTemperatureC` directly. |
+| **Board / ambient CJ error** | Adjust `cjOffsetC` (`-8.0 .. +7.9375 °C`) | Compensates PCB self-heating near the MAX31856 IC before internal linearization. |
+| **Probe / tip offset calibration** | Adjust `tcOffsetC` (`-20.0 .. +20.0 °C`) | Linearly shifts the thermocouple reading after linearization (e.g., against an external K-type reference). |
+| **Heavy EMI near SSR switching** | `faultStreakLimit = 3 .. 5` | Prevents 1–2 cycle EMI glitches from tripping a false open-circuit alarm. Keep `>= 1`; at 5 Hz, `3` = 600 ms trip delay. |
+
+---
+
+## 6. Public API Reference
+
+Defined across [`include/sensor/max31856_types.hpp`](include/sensor/max31856_types.hpp), [`include/sensor/max31856.hpp`](include/sensor/max31856.hpp), [`include/filter/filter_types.hpp`](include/filter/filter_types.hpp), and [`include/filter/filter_chain.hpp`](include/filter/filter_chain.hpp):
 
 ### Core Driver Class
 
@@ -174,12 +222,16 @@ Defined in `sensor::MAX31856` ([`components/sensor/include/sensor/max31856.hpp`]
   * `cjLow` / `cjHigh`: Cold junction temperature exceeded threshold limits.
   * `tcOutOfRange` / `cjOutOfRange`: Sensor value exceeded physical operating limits.
 * **`SensorReading`:**
-  * `temperature`: Filtered thermocouple temperature in °C.
-  * `rawTemperature`: Unfiltered thermocouple temperature in °C.
-  * `coldJunction`: Cold junction IC temperature in °C.
+  * `temperatureC`: Filtered thermocouple temperature in °C (or `FAILSAFE_DISCONNECTED_TEMP_C = 999.0f` on fault).
+  * `rawTemperatureC`: Unfiltered thermocouple temperature in °C.
+  * `coldJunctionC`: Cold junction IC temperature in °C.
   * `fault`: Decoded `FaultFlags` structure.
   * `timestampMs`: Timestamp of acquisition (`esp_timer_get_time()` in ms).
   * `isValid`: `true` if reading is valid and verified.
+* **`filter::FilterChain` / `filter::FilterConfig`:**
+  * `applyConfig(config)` configures `tcOffsetC`, `medianEnabled`, `medianWindowSize`, `emaEnabled`, and `emaAlpha` atomically from `filter::FilterConfig`.
+  * `apply(rawTempC, canSeed)` executes `+tcOffsetC -> MedianFilter -> EmaFilter`.
+  * `reset()` clears filter state (uninitialized); `reset(initialTempC)` pre-seeds with a finite temperature (or calls `reset()` on `NaN`/`Inf`).
 
 ### Helper Functions & Register Math (`sensor::detail`)
 
@@ -198,7 +250,7 @@ Pure, stateless C++20 helper functions located in `sensor::detail` for determini
 
 ---
 
-## 6. C++20 Usage Example
+## 7. C++20 Usage Example
 
 ### Parallel Multi-Sensor Initialization Pattern
 To avoid accumulating serial priming delays ($2 \times 339\,\text{ms} \approx 680\,\text{ms}$ at boot), use the parallel startup pattern:
@@ -208,8 +260,9 @@ To avoid accumulating serial priming delays ($2 \times 339\,\text{ms} \approx 68
 #include "esp_log.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include <algorithm>
 
-static const char* TAG = "SENSOR_DEMO";
+constexpr const char* TAG = "SENSOR_DEMO";
 
 void sensor_task(void* pvParameters)
 {
@@ -218,6 +271,7 @@ void sensor_task(void* pvParameters)
     cfg.tcType           = sensor::ThermocoupleType::TYPE_K;
     cfg.filter           = sensor::NoiseFilter::FILTER_50HZ;
     cfg.averaging        = sensor::AveragingMode::SAMPLES_4;
+    cfg.emaFilterEnabled = true;
     cfg.emaAlpha         = 0.3f;
     cfg.faultStreakLimit = 3;
 
@@ -249,8 +303,8 @@ void sensor_task(void* pvParameters)
 
         if (topReading.isValid && botReading.isValid) {
             ESP_LOGI(TAG, "Top: %.1f°C (CJ: %.1f°C) | Bottom: %.1f°C (CJ: %.1f°C)",
-                     topReading.temperature, topReading.coldJunction,
-                     botReading.temperature, botReading.coldJunction);
+                     topReading.temperatureC, topReading.coldJunctionC,
+                     botReading.temperatureC, botReading.coldJunctionC);
         } else {
             if (topReading.fault.openCircuit) {
                 ESP_LOGE(TAG, "CRITICAL: Top thermocouple open-circuit!");
@@ -267,9 +321,9 @@ void sensor_task(void* pvParameters)
 
 ---
 
-## 7. Unit Tests & Verification
+## 8. Unit Tests & Verification
 
-The component includes 41 comprehensive Unity unit tests in [`test/test_sensor.cpp`](test/test_sensor.cpp) covering data structures, digital filtering, register math, deglitching, fault handling, bus error recovery, and hardware lifecycle:
+The component includes 43 Unity unit tests in [`test/test_sensor.cpp`](test/test_sensor.cpp) and 4 signal-conditioning tests in [`test/test_filter.cpp`](test/test_filter.cpp) covering data structures, digital filtering, register math, deglitching, fault handling, bus error recovery, and hardware lifecycle:
 
 | Test Case | Category | Description |
 | :--- | :---: | :--- |
@@ -317,22 +371,26 @@ The component includes 41 comprehensive Unity unit tests in [`test/test_sensor.c
 
 ---
 
-## 8. CMake Integration
+## 9. CMake Integration
 
 Defined in [`CMakeLists.txt`](CMakeLists.txt):
 
 ```cmake
 idf_component_register(
-    SRCS "max31856.cpp"
+    SRCS
+        "max31856.cpp"
+        "filter_chain.cpp"
     INCLUDE_DIRS "include"
     REQUIRES freertos driver esp_driver_spi esp_driver_gpio esp_timer
     PRIV_REQUIRES log
 )
+
+target_enable_strict_warnings(${COMPONENT_LIB})
 ```
 
 ---
 
-## 9. 📜 License
+## 10. 📜 License
 
 Copyright (C) 2026 EM-OpenTech
 

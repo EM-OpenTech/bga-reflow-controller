@@ -35,6 +35,7 @@
 #include <array>
 #include <cmath>
 #include <cstring>
+#include <limits>
 
 namespace {
 
@@ -145,7 +146,7 @@ bool MAX31856::begin(bool skipPriming) {
         // Use this for parallel multi-sensor init to avoid N × blockingDelay overhead.
         // See begin() header docstring for the recommended pattern.
         ESP_LOGI(TAG, "CS pin %d: priming skipped — caller must wait >= %u ms before read()", static_cast<int>(_csPin),
-                 conversionTimeMs());
+                 static_cast<unsigned>(conversionTimeMs()));
         return true;
     }
 
@@ -165,7 +166,7 @@ bool MAX31856::begin(bool skipPriming) {
     }
 
     const uint32_t primeMs = conversionTimeMs() + 50u;
-    ESP_LOGI(TAG, "Waiting %u ms for first conversion (SAMPLES=%d, %sHz filter)...", primeMs,
+    ESP_LOGI(TAG, "Waiting %u ms for first conversion (SAMPLES=%d, %sHz filter)...", static_cast<unsigned>(primeMs),
              1 << static_cast<int>(_config.averaging), _config.filter == NoiseFilter::FILTER_50HZ ? "50" : "60");
     vTaskDelay(pdMS_TO_TICKS(primeMs));
     read();
@@ -264,7 +265,7 @@ bool MAX31856::initHardware(bool verbose) {
     }
 
     // Step 6: Verify configuration via readback comparison
-    const int8_t expectedCjto = detail::encodeCjto(_config.cjOffset);
+    const int8_t expectedCjto = detail::encodeCjto(_config.cjOffsetC);
     if (!verifyConfig(cr0, cr1, expectedCjto)) {
         return false;
     }
@@ -289,47 +290,47 @@ bool MAX31856::applyConfig(const MAX31856Config& config) {
         return false;
     }
 
+    const MAX31856Config prevConfig = _config;
+
     // 1. Update Cold Junction Offset only if value numerically changed
-    const bool cjtoChanged = (std::fabs(_config.cjOffset - config.cjOffset) > 0.001f);
+    const bool cjtoChanged = (std::fabs(_config.cjOffsetC - config.cjOffsetC) > 0.001f);
     if (cjtoChanged) {
-        _config.cjOffset = config.cjOffset;
-        if (!writeCjtoOffset(_config.cjOffset)) {
+        _config.cjOffsetC = config.cjOffsetC;
+        if (!writeCjtoOffset(_config.cjOffsetC)) {
+            _config = prevConfig;
             ESP_LOGE(TAG, "MAX31856 CS %d: CJTO write failed!", static_cast<int>(_csPin));
             return false;
         }
     }
 
     // 2. Update software filter & fault parameters in RAM (no SPI traffic)
-    if (std::isfinite(config.tcOffset)) {
-        _config.tcOffset = config.tcOffset;
+    if (std::isfinite(config.tcOffsetC)) {
+        _config.tcOffsetC = std::clamp(config.tcOffsetC, TC_OFFSET_MIN_C, TC_OFFSET_MAX_C);
     }
     _config.medianFilterEnabled = config.medianFilterEnabled;
-    if (config.medianWindowSize == 3U || config.medianWindowSize == 5U) {
+    if (config.medianWindowSize == MEDIAN_WINDOW_SMALL || config.medianWindowSize == MEDIAN_WINDOW_LARGE) {
         _config.medianWindowSize = config.medianWindowSize;
     }
     _config.emaFilterEnabled = config.emaFilterEnabled;
-    if (std::isfinite(config.emaAlpha) && config.emaAlpha >= 0.0f && config.emaAlpha <= 1.0f) {
+    if (std::isfinite(config.emaAlpha) && config.emaAlpha >= EMA_ALPHA_MIN && config.emaAlpha <= EMA_ALPHA_MAX) {
         _config.emaAlpha = config.emaAlpha;
     }
-    syncFilterChain();
-    // Reset the fault streak counter whenever the limit threshold changes.
-    // Without this, an existing streak accumulated under the old limit could
-    // immediately exceed a newly lowered limit and falsely declare a fault.
-    if (_config.faultStreakLimit != config.faultStreakLimit) {
+    if (config.faultStreakLimit >= FAULT_STREAK_MIN && _config.faultStreakLimit != config.faultStreakLimit) {
         _config.faultStreakLimit = config.faultStreakLimit;
         _faultStreak = 0;
     }
 
     // 3. Update hardware threshold registers only if changed
     const bool thresholdsChanged =
-        (_config.tcHighFaultTemp != config.tcHighFaultTemp || _config.tcLowFaultTemp != config.tcLowFaultTemp ||
-         _config.cjHighFaultTemp != config.cjHighFaultTemp || _config.cjLowFaultTemp != config.cjLowFaultTemp);
+        (_config.tcHighFaultTempC != config.tcHighFaultTempC || _config.tcLowFaultTempC != config.tcLowFaultTempC ||
+         _config.cjHighFaultTempC != config.cjHighFaultTempC || _config.cjLowFaultTempC != config.cjLowFaultTempC);
     if (thresholdsChanged) {
-        _config.tcHighFaultTemp = config.tcHighFaultTemp;
-        _config.tcLowFaultTemp = config.tcLowFaultTemp;
-        _config.cjHighFaultTemp = config.cjHighFaultTemp;
-        _config.cjLowFaultTemp = config.cjLowFaultTemp;
+        _config.tcHighFaultTempC = config.tcHighFaultTempC;
+        _config.tcLowFaultTempC = config.tcLowFaultTempC;
+        _config.cjHighFaultTempC = config.cjHighFaultTempC;
+        _config.cjLowFaultTempC = config.cjLowFaultTempC;
         if (!writeThresholds()) {
+            _config = prevConfig;
             ESP_LOGE(TAG, "MAX31856 CS %d: threshold write failed!", static_cast<int>(_csPin));
             return false;
         }
@@ -358,15 +359,18 @@ bool MAX31856::applyConfig(const MAX31856Config& config) {
         const uint8_t expectedCr1 = detail::computeCr1(_config.averaging, _config.tcType);
         // Verify all registers after runtime config update (CR0, CR1, MASK, CJTO, all thresholds).
         // 10-byte readback ≈ 440 µs @ 200 kHz — acceptable for an infrequent config change.
-        const int8_t expectedCjto = detail::encodeCjto(_config.cjOffset);
+        const int8_t expectedCjto = detail::encodeCjto(_config.cjOffsetC);
         if (!verifyConfig(expectedCr0, expectedCr1, expectedCjto)) {
+            _config = prevConfig;
             ESP_LOGE(TAG, "MAX31856 CS %d: threshold/CJTO update verification failed!", static_cast<int>(_csPin));
             return false;
         }
     }
 
+    syncFilterChain();
+
     ESP_LOGI(TAG, "MAX31856 runtime config updated: CJTO=%.2f°C, EMA_alpha=%.2f, faultStreakLimit=%d",
-             static_cast<double>(_config.cjOffset), static_cast<double>(_config.emaAlpha),
+             static_cast<double>(_config.cjOffsetC), static_cast<double>(_config.emaAlpha),
              static_cast<int>(_config.faultStreakLimit));
     return true;
 }
@@ -383,20 +387,20 @@ bool MAX31856::writeThresholds() {
     //   was undefined behavior for float values outside [-128, 127]. Using
     //   std::round() + std::clamp() prevents both issues.
     bool ok = true;
-    ok &= writeRegister(REG_CJHF, detail::encodeCjThreshold(_config.cjHighFaultTemp));
-    ok &= writeRegister(REG_CJLF, detail::encodeCjThreshold(_config.cjLowFaultTemp));
+    ok &= writeRegister(REG_CJHF, detail::encodeCjThreshold(_config.cjHighFaultTempC));
+    ok &= writeRegister(REG_CJLF, detail::encodeCjThreshold(_config.cjLowFaultTempC));
 
     // Cold Junction Temperature Offset (CJTO 0x09: signed 8-bit, LSB = 0.0625°C, range -8°C to +7.9375°C)
-    ok &= writeCjtoOffset(_config.cjOffset);
+    ok &= writeCjtoOffset(_config.cjOffsetC);
 
     // Thermocouple High threshold (LTHFTH/LTHFTL 0x05/0x06: 16-bit signed, LSB = 0.0625°C)
     // Range: [-2048°C, +2047.9375°C]. Clamp to prevent int16_t overflow UB.
-    const int16_t tcHighRaw = detail::encodeTcThreshold(_config.tcHighFaultTemp);
+    const int16_t tcHighRaw = detail::encodeTcThreshold(_config.tcHighFaultTempC);
     ok &= writeRegister(REG_LTHFTH, static_cast<uint8_t>((tcHighRaw >> 8) & 0xFF));
     ok &= writeRegister(REG_LTHFTL, static_cast<uint8_t>(tcHighRaw & 0xFF));
 
     // Thermocouple Low threshold (LTLFTH/LTLFTL 0x07/0x08: 16-bit signed, LSB = 0.0625°C)
-    const int16_t tcLowRaw = detail::encodeTcThreshold(_config.tcLowFaultTemp);
+    const int16_t tcLowRaw = detail::encodeTcThreshold(_config.tcLowFaultTempC);
     ok &= writeRegister(REG_LTLFTH, static_cast<uint8_t>((tcLowRaw >> 8) & 0xFF));
     ok &= writeRegister(REG_LTLFTL, static_cast<uint8_t>(tcLowRaw & 0xFF));
 
@@ -406,8 +410,8 @@ bool MAX31856::writeThresholds() {
 SensorReading MAX31856::read() {
     SensorReading localReading;
     localReading.timestampMs = static_cast<uint32_t>(static_cast<uint64_t>(esp_timer_get_time()) / 1000ULL);
-    localReading.temperature = FAILSAFE_DISCONNECTED_TEMP_C;
-    localReading.rawTemperature = FAILSAFE_DISCONNECTED_TEMP_C;
+    localReading.temperatureC = FAILSAFE_DISCONNECTED_TEMP_C;
+    localReading.rawTemperatureC = FAILSAFE_DISCONNECTED_TEMP_C;
 
     // Guard 1: SPI device must be allocated
     if (_spiHandle == nullptr) {
@@ -449,10 +453,14 @@ SensorReading MAX31856::read() {
         return localReading;
     }
 
-    // 6. Valid sensor reading: compute cold junction and apply FilterChain (+TC Offset -> Median -> EMA)
-    localReading.rawTemperature = rawTemp;
-    localReading.coldJunction = detail::decodeColdJunctionTemp(burstBuf[REG_CJTH], burstBuf[REG_CJTL]);
-    localReading.temperature = _filterChain.apply(rawTemp, rawFault == 0);
+    // 6. Valid sensor reading: compute cold junction and apply FilterChain (+TC Offset -> Median -> EMA).
+    // If a transient hardware fault is being deglitched (rawFault != 0), hold the last clean
+    // filter state instead of feeding potentially bogus ADC values into Median/EMA.
+    const bool faultFree = (rawFault == 0);
+    const float filterInputC = faultFree ? rawTemp : std::numeric_limits<float>::quiet_NaN();
+    localReading.rawTemperatureC = rawTemp;
+    localReading.coldJunctionC = detail::decodeColdJunctionTemp(burstBuf[REG_CJTH], burstBuf[REG_CJTL]);
+    localReading.temperatureC = _filterChain.apply(filterInputC, faultFree);
     localReading.isValid = true;
 
     return localReading;
@@ -470,6 +478,8 @@ bool MAX31856::isPorCondition(uint8_t rCr0, uint8_t rMask) const {
 
 void MAX31856::handlePorRecovery(uint8_t rCr0, uint8_t rMask) {
     _filterChain.reset(); // Reset FilterChain state so stale 0°C is not smoothed
+    _faultStreak = 0;
+    _faultLogged = false;
 
     if (!_porFaultLogged) {
         _porFaultLogged = true;
@@ -524,15 +534,17 @@ bool MAX31856::processFaultStreak(uint8_t rawFault) {
 }
 
 bool MAX31856::isTemperatureSane(float temp) {
-    return std::isfinite(temp) && (temp >= -100.0f) && (temp <= 1850.0f);
+    return std::isfinite(temp) && (temp >= SANE_TEMP_MIN_C) && (temp <= SANE_TEMP_MAX_C);
 }
 
 void MAX31856::syncFilterChain() {
-    _filterChain.setTcOffset(_config.tcOffset);
-    _filterChain.setMedianEnabled(_config.medianFilterEnabled);
-    _filterChain.setMedianWindowSize(_config.medianWindowSize);
-    _filterChain.setEmaEnabled(_config.emaFilterEnabled);
-    _filterChain.setEmaAlpha(_config.emaAlpha);
+    filter::FilterConfig filterCfg;
+    filterCfg.tcOffsetC = _config.tcOffsetC;
+    filterCfg.medianEnabled = _config.medianFilterEnabled;
+    filterCfg.medianWindowSize = _config.medianWindowSize;
+    filterCfg.emaEnabled = _config.emaFilterEnabled;
+    filterCfg.emaAlpha = _config.emaAlpha;
+    _filterChain.applyConfig(filterCfg);
 }
 
 void MAX31856::parseFaultRegister(uint8_t rawFault, FaultFlags& flags) {
@@ -614,10 +626,10 @@ bool MAX31856::verifyConfig(uint8_t expectedCr0, uint8_t expectedCr1, int8_t exp
     const uint8_t rLtlftl = readbackBuf[8];                 // 0x08: LTLFTL
     const auto rCjto = static_cast<int8_t>(readbackBuf[9]); // 0x09: CJTO
 
-    const uint8_t expCjhf = detail::encodeCjThreshold(_config.cjHighFaultTemp);
-    const uint8_t expCjlf = detail::encodeCjThreshold(_config.cjLowFaultTemp);
-    const int16_t tcHighRaw = detail::encodeTcThreshold(_config.tcHighFaultTemp);
-    const int16_t tcLowRaw = detail::encodeTcThreshold(_config.tcLowFaultTemp);
+    const uint8_t expCjhf = detail::encodeCjThreshold(_config.cjHighFaultTempC);
+    const uint8_t expCjlf = detail::encodeCjThreshold(_config.cjLowFaultTempC);
+    const int16_t tcHighRaw = detail::encodeTcThreshold(_config.tcHighFaultTempC);
+    const int16_t tcLowRaw = detail::encodeTcThreshold(_config.tcLowFaultTempC);
 
     const auto expLthfth = static_cast<uint8_t>((tcHighRaw >> 8) & 0xFF);
     const auto expLthftl = static_cast<uint8_t>(tcHighRaw & 0xFF);
@@ -631,7 +643,7 @@ bool MAX31856::verifyConfig(uint8_t expectedCr0, uint8_t expectedCr1, int8_t exp
                  "Read: CR0=0x%02X CR1=0x%02X MASK=0x%02X CJTO=0x%02X "
                  "(Expected: CR0=0x%02X CR1=0x%02X MASK=0x00 CJTO=0x%02X)",
                  static_cast<int>(_csPin), rCr0, rCr1, rMask, static_cast<uint8_t>(rCjto), expectedCr0, expectedCr1,
-                 0x00, static_cast<uint8_t>(expectedCjto));
+                 static_cast<uint8_t>(expectedCjto));
         return false;
     }
 
@@ -643,7 +655,7 @@ bool MAX31856::verifyConfig(uint8_t expectedCr0, uint8_t expectedCr1, int8_t exp
                  "CJHF=0x%02X(exp 0x%02X) CJLF=0x%02X(exp 0x%02X) "
                  "TC_H=0x%02X%02X(exp 0x%02X%02X) TC_L=0x%02X%02X(exp 0x%02X%02X)",
                  static_cast<int>(_csPin), rCjhf, expCjhf, rCjlf, expCjlf, rLthfth, rLthftl, expLthfth, expLthftl,
-                 rLtlfth, rLtlftl, expLthfth, expLtlftl);
+                 rLtlfth, rLtlftl, expLtlfth, expLtlftl);
         return false;
     }
 

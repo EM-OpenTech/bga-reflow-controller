@@ -29,18 +29,11 @@
 
 #pragma once
 
+#include "filter/filter_types.hpp"
 #include <array>
 #include <cstdint>
 
 namespace filter {
-
-// ============================================================================
-// Constants & Limits
-// ============================================================================
-
-inline constexpr uint8_t MEDIAN_MAX_WINDOW = 5U;
-inline constexpr uint8_t MEDIAN_DEFAULT_WINDOW = 3U;
-inline constexpr float EMA_DEFAULT_ALPHA = 0.3f;
 
 // ============================================================================
 // Median Filter (Spike Rejection, 3 or 5 Samples)
@@ -54,12 +47,12 @@ public:
     [[nodiscard]] bool isEnabled() const { return _enabled; }
     [[nodiscard]] uint8_t getWindowSize() const { return _windowSize; }
 
-    [[nodiscard]] float apply(float value_C);
+    [[nodiscard]] float apply(float valueC);
     void reset();
-    void reset(float initialValue_C);
+    void reset(float initialValueC);
 
 private:
-    bool _enabled = false;
+    bool _enabled = MEDIAN_DEFAULT_ENABLED;
     uint8_t _windowSize = MEDIAN_DEFAULT_WINDOW;
     uint8_t _count = 0;
     uint8_t _index = 0;
@@ -78,15 +71,15 @@ public:
     [[nodiscard]] bool isEnabled() const { return _enabled; }
     [[nodiscard]] float getAlpha() const { return _alpha; }
 
-    [[nodiscard]] float apply(float value_C, bool canSeed = true);
+    [[nodiscard]] float apply(float valueC, bool canSeed = true);
     void reset();
-    void reset(float initialValue_C);
+    void reset(float initialValueC);
 
 private:
-    bool _enabled = true;
+    bool _enabled = EMA_DEFAULT_ENABLED;
     bool _initialized = false;
     float _alpha = EMA_DEFAULT_ALPHA;
-    float _state_C = 0.0f;
+    float _stateC = 0.0f;
 };
 
 // ============================================================================
@@ -95,13 +88,14 @@ private:
 
 class FilterChain {
 public:
-    void setTcOffset(float offset_C);
+    void applyConfig(const FilterConfig& config);
+    void setTcOffset(float offsetC);
     void setMedianEnabled(bool enabled);
     void setMedianWindowSize(uint8_t windowSize);
     void setEmaEnabled(bool enabled);
     void setEmaAlpha(float alpha);
 
-    [[nodiscard]] float getTcOffset() const { return _tcOffset_C; }
+    [[nodiscard]] float getTcOffset() const { return _tcOffsetC; }
     [[nodiscard]] bool isMedianEnabled() const { return _median.isEnabled(); }
     [[nodiscard]] uint8_t getMedianWindowSize() const { return _median.getWindowSize(); }
     [[nodiscard]] bool isEmaEnabled() const { return _ema.isEnabled(); }
@@ -109,17 +103,17 @@ public:
 
     /**
      * @brief Applies TC calibration offset, median spike rejection, and EMA smoothing.
-     * @param rawTemp_C Raw thermocouple temperature from hardware (°C).
+     * @param rawTempC Raw thermocouple temperature from hardware (°C).
      * @param canSeed True when reading is fault-free and safe for seeding filters.
      * @return Calibrated and filtered temperature (°C).
      */
-    [[nodiscard]] float apply(float rawTemp_C, bool canSeed = true);
+    [[nodiscard]] float apply(float rawTempC, bool canSeed = true);
 
     void reset();
-    void reset(float initialTemp_C);
+    void reset(float initialTempC);
 
 private:
-    float _tcOffset_C = 0.0f;
+    float _tcOffsetC = TC_OFFSET_DEFAULT_C;
     MedianFilter _median;
     EmaFilter _ema;
 };

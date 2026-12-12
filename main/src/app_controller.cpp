@@ -109,8 +109,8 @@ sensor::MAX31856Config makeSensorConfig(float cjOffset, float tcOffset, uint8_t 
                                         const config::MachineSettings& settings) {
     sensor::MAX31856Config cfg;
     cfg.tcType = static_cast<sensor::ThermocoupleType>(tcType);
-    cfg.cjOffset = cjOffset;
-    cfg.tcOffset = tcOffset;
+    cfg.cjOffsetC = cjOffset;
+    cfg.tcOffsetC = tcOffset;
     cfg.medianFilterEnabled = settings.medianFilterEnabled;
     cfg.medianWindowSize = settings.medianWindowSize;
     cfg.emaFilterEnabled = settings.emaFilterEnabled;
@@ -308,19 +308,19 @@ PostReport AppController::runPowerOnSelfTest() {
     // 3. Probe SPI Bus & MAX31856 Dual-Channel Live Sensors (or Synthetic Sensors in Simulation Mode)
     constexpr auto makeSimulatedReading = []() constexpr -> sensor::SensorReading {
         sensor::SensorReading r{};
-        r.temperature = 25.0f;
-        r.rawTemperature = 25.0f;
-        r.coldJunction = 25.0f;
+        r.temperatureC = 25.0f;
+        r.rawTemperatureC = 25.0f;
+        r.coldJunctionC = 25.0f;
         r.isValid = true;
         return r;
     };
     const sensor::SensorReading rTop = _settings.simulationMode ? makeSimulatedReading() : _topSensor.read();
     const sensor::SensorReading rBot = _settings.simulationMode ? makeSimulatedReading() : _bottomSensor.read();
-    report.topCjTemp = rTop.coldJunction;
-    report.topRawTemp = rTop.temperature;
+    report.topCjTemp = rTop.coldJunctionC;
+    report.topRawTemp = rTop.temperatureC;
     report.topSensorOk = rTop.isValid && !rTop.fault.hasFault();
-    report.bottomCjTemp = rBot.coldJunction;
-    report.bottomRawTemp = rBot.temperature;
+    report.bottomCjTemp = rBot.coldJunctionC;
+    report.bottomRawTemp = rBot.temperatureC;
     report.bottomSensorOk = rBot.isValid && !rBot.fault.hasFault();
 
     publishSensorSnapshot(rTop, rBot);

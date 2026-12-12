@@ -149,7 +149,7 @@ void SafetyWatchdog::tripFault(SafetyFault fault, const char* logMsg) {
 
 bool SafetyWatchdog::checkSensorHealth(const sensor::SensorReading& reading, bool isTop) {
     // 0. Floating-Point Hygiene (NaN / Inf protection)
-    if (std::isnan(reading.temperature) || std::isinf(reading.temperature)) {
+    if (std::isnan(reading.temperatureC) || std::isinf(reading.temperatureC)) {
         tripFault(isTop ? SafetyFault::SENSOR_FAULT_TOP : SafetyFault::SENSOR_FAULT_BOTTOM,
                   isTop ? "CRITICAL: TOP Sensor temperature is NaN or Inf!"
                         : "CRITICAL: BOTTOM Sensor temperature is NaN or Inf!");
@@ -278,13 +278,13 @@ bool SafetyWatchdog::checkChannel(const sensor::SensorReading& reading, float po
     if (checkSensorHealth(reading, isTop)) {
         return true;
     }
-    if (checkTemperatureLimits(reading.temperature, maxAllowed, minAllowed, isTop)) {
+    if (checkTemperatureLimits(reading.temperatureC, maxAllowed, minAllowed, isTop)) {
         return true;
     }
-    if (checkStuckSsr(reading.temperature, power, isTop, state, nowUs)) {
+    if (checkStuckSsr(reading.temperatureC, power, isTop, state, nowUs)) {
         return true;
     }
-    if (checkNoRise(reading.temperature, power, setpoint, maxAllowed, isTop, state, nowUs)) {
+    if (checkNoRise(reading.temperatureC, power, setpoint, maxAllowed, isTop, state, nowUs)) {
         return true;
     }
 

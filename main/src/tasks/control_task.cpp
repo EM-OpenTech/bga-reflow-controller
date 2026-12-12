@@ -59,22 +59,22 @@ void readSensorsOrSim(ControlTaskContext* ctx, uint32_t dtMs, float& topTemp, fl
         topTemp = ctx->simulator.getTopTemperature();
         botTemp = ctx->simulator.getBottomTemperature();
 
-        topReading.temperature = topTemp;
-        topReading.rawTemperature = topTemp;
-        topReading.coldJunction = 25.0f;
+        topReading.temperatureC = topTemp;
+        topReading.rawTemperatureC = topTemp;
+        topReading.coldJunctionC = 25.0f;
         topReading.isValid = true;
         topReading.timestampMs = static_cast<uint32_t>(static_cast<uint64_t>(esp_timer_get_time()) / 1000ULL);
 
-        botReading.temperature = botTemp;
-        botReading.rawTemperature = botTemp;
-        botReading.coldJunction = 25.0f;
+        botReading.temperatureC = botTemp;
+        botReading.rawTemperatureC = botTemp;
+        botReading.coldJunctionC = 25.0f;
         botReading.isValid = true;
         botReading.timestampMs = topReading.timestampMs;
     } else {
         topReading = ctx->topSensor.read();
         botReading = ctx->bottomSensor.read();
-        topTemp = topReading.isValid ? topReading.temperature : config::Limits::FAILSAFE_DISCONNECTED_TEMP;
-        botTemp = botReading.isValid ? botReading.temperature : config::Limits::FAILSAFE_DISCONNECTED_TEMP;
+        topTemp = topReading.isValid ? topReading.temperatureC : config::Limits::FAILSAFE_DISCONNECTED_TEMP;
+        botTemp = botReading.isValid ? botReading.temperatureC : config::Limits::FAILSAFE_DISCONNECTED_TEMP;
     }
 }
 

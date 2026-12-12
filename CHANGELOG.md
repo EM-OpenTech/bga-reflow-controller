@@ -11,11 +11,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+* **MAX31856 (`components/sensor`):** Fixed `ESP_LOGE` format-string mismatches in `verifyConfig()` and `uint32_t` format casts in `begin()`.
+* **MAX31856 (`components/sensor`):** Added atomic `_config` rollback on SPI/verification failure in `applyConfig()`, prevented faulted ADC samples from polluting `FilterChain` during fault-streak deglitching, and reset `_faultStreak` / `_faultLogged` on POR recovery.
+* **Filter (`components/sensor`):** Replaced the `25.0f` fallback in `FilterChain::reset(NaN)` with an uninitialized `reset()`.
 * **Lock-Free `SsrModulator` Core-1 Preemption Safety (`components/output/include/output/ssr_modulator.hpp`, `components/output/ssr_modulator.cpp`, `tools/host_test/test_concurrency_tsan.cpp`, `AGENTS.md`)**:
   * **Eliminated Core-1 Preemption Torn Reads:** Converted `_requestedMainsFreqHz`, `_targetPermille`, `_requestedPowerPercent`, and `_state` to `std::atomic` (`acquire`/`release`) and kept internal 64-bit slot timestamps (`_slotDurationUs`, `_lastSlotUs`) and `_accumulator` strictly single-writer owned by `ssr_modulator_task` (Priority 8) vs. `control_task` (Priority 7).
   * **TSan Stress & Architectural Rule:** Added a concurrent `ssrModulatorThread` stress test to `test_concurrency_tsan.cpp` (`0 Data Races`) and documented the mandatory `Intra-Core Preemption Safety` invariant in `AGENTS.md`.
 
 ### Changed
+
+* **Sensor & Filter (`components/sensor`):** Extracted hardware-agnostic type legends (`max31856_types.hpp`, `filter_types.hpp`) with explicit defaults, parameter ranges, and `isValid()` validators.
+* **Sensor & Filter (`components/sensor`):** Unified C++ unit naming (`temperatureC`, `rawTemperatureC`, `coldJunctionC`, `*FaultTempC`, `cjOffsetC`, `tcOffsetC`), set `EMA_DEFAULT_ENABLED = false`, and added `FilterChain::applyConfig()`.
+* **Sensor (`components/sensor`):** Updated `README.md` with parameter reference, tuning decision matrix, and corrected ESP32-S3-WROOM-1 N16R8 PSRAM pin notes.
 
 * **Removed `sTune` & `PidAutotuner` Pending `pid_engine` Integration (`components/pid`, `components/fsm`, `main`, `components/web`, `tools`, `.gitignore`, `AGENTS.md`, `THIRD-PARTY-NOTICES.md`)**:
   * **Removed `sTune` & `PidAutotuner` Wrapper:** Deleted `pid_autotuner.hpp`, `src/pid_autotuner.cpp`, and `test_autotuner.cpp`; removed `sTune-2.4.0_Library` from `components/pid/CMakeLists.txt`, `run_host_tests.py`, `run_tsan_test.py`, `run_clang_tidy.py`, `AGENTS.md`, and `THIRD-PARTY-NOTICES.md`, and untracked `components/sTune-2.4.0_Library` via `.gitignore`.

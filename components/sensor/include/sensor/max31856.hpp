@@ -33,40 +33,12 @@
 #include "driver/spi_master.h"
 #include "esp_timer.h"
 #include "filter/filter_chain.hpp"
+#include "sensor/max31856_types.hpp"
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
 
 namespace sensor {
-
-// ============================================================================
-// GLOBAL CONFIGURATION CONSTANTS
-// Default settings for MAX31856 thermocouple ICs
-// ============================================================================
-
-/// Default SPI Clock Speed in Hz (200 kHz for maximum bus stability & long wiring)
-constexpr uint32_t DEFAULT_MAX31856_SPI_SPEED_HZ = 200000;
-
-/// Default Exponential Moving Average (EMA) alpha filter factor [0.0 = max smooth, 1.0 = no filter]
-constexpr float DEFAULT_EMA_ALPHA = 0.3f;
-
-/// Number of consecutive fault readings required before latching a hardware sensor error
-constexpr uint8_t DEFAULT_FAULT_STREAK_THRESHOLD = 3;
-
-/// Default high temperature fault threshold (°C)
-constexpr float DEFAULT_TC_HIGH_FAULT_TEMP = 300.0f;
-
-/// Default low temperature fault threshold (°C)
-constexpr float DEFAULT_TC_LOW_FAULT_TEMP = -10.0f;
-
-/// Default cold junction high fault threshold (°C)
-constexpr float DEFAULT_CJ_HIGH_FAULT_TEMP = 85.0f;
-
-/// Default cold junction low fault threshold (°C)
-constexpr float DEFAULT_CJ_LOW_FAULT_TEMP = -20.0f;
-
-/// Fail-safe temperature assigned to invalid/disconnected readings (°C) to prevent PID runaway
-constexpr float FAILSAFE_DISCONNECTED_TEMP_C = 999.0f;
 
 // ============================================================================
 // MAX31856 REGISTER BITMASKS
@@ -92,104 +64,6 @@ constexpr uint8_t OVER_UNDER_VOLT = 0x02; ///< Bit 1: Overvoltage or undervoltag
 constexpr uint8_t OPEN_CIRCUIT = 0x01;    ///< Bit 0: Thermocouple open-circuit fault
 } // namespace SrBits
 
-// ============================================================================
-// MAX31856 ENUMS & DATA STRUCTURES
-// ============================================================================
-
-/**
- * @brief Supported thermocouple sensor types according to MAX31856 CR1 register.
- */
-enum class ThermocoupleType : uint8_t {
-    TYPE_B = 0x00,
-    TYPE_E = 0x01,
-    TYPE_J = 0x02,
-    TYPE_K = 0x03, ///< Standard for Reflow Stations
-    TYPE_N = 0x04,
-    TYPE_R = 0x05,
-    TYPE_S = 0x06,
-    TYPE_T = 0x07
-};
-
-/**
- * @brief Mains frequency rejection filter settings.
- */
-enum class NoiseFilter : uint8_t {
-    FILTER_60HZ = 0x00, ///< 60 Hz mains rejection
-    FILTER_50HZ = 0x01  ///< 50 Hz mains rejection (Standard for EU)
-};
-
-/**
- * @brief Internal IC sample averaging modes.
- */
-enum class AveragingMode : uint8_t {
-    SAMPLES_1 = 0x00, ///< 1 sample (no internal averaging)
-    SAMPLES_2 = 0x01, ///< 2 samples
-    SAMPLES_4 = 0x02, ///< 4 samples (Recommended balance)
-    SAMPLES_8 = 0x03, ///< 8 samples
-    SAMPLES_16 = 0x04 ///< 16 samples (Max filtering, slower conversion)
-};
-
-/**
- * @brief Conversion operating mode.
- */
-enum class ConversionMode : uint8_t {
-    ONE_SHOT = 0x00,  ///< Manual trigger
-    CONTINUOUS = 0x01 ///< Automatic background conversion
-};
-
-/// Bitfield representation of MAX31856 Status Register (0x0F)
-struct FaultFlags {
-    bool openCircuit = false;      ///< Thermocouple wire disconnected / open
-    bool overUnderVoltage = false; ///< Input voltage outside allowed range
-    bool tcLow = false;            ///< Thermocouple temp below LTLF threshold
-    bool tcHigh = false;           ///< Thermocouple temp above LTHF threshold
-    bool cjLow = false;            ///< Cold junction temp below CJLF threshold
-    bool cjHigh = false;           ///< Cold junction temp above CJHF threshold
-    bool tcOutOfRange = false;     ///< Thermocouple temp outside physical sensor limits
-    bool cjOutOfRange = false;     ///< Cold junction temp outside IC limits (-55°C to +125°C)
-    uint8_t rawByte = 0x00;        ///< Raw fault register byte
-
-    /**
-     * @brief Check if any hardware fault condition is active.
-     * @return true if raw register byte is non-zero or any fault flag is set.
-     */
-    [[nodiscard]] bool hasFault() const {
-        return rawByte != 0x00 || openCircuit || overUnderVoltage || tcLow || tcHigh || cjLow || cjHigh ||
-               tcOutOfRange || cjOutOfRange;
-    }
-};
-
-/// Structure holding the output of a single sensor read cycle
-struct SensorReading {
-    float temperature = 0.0f;    ///< Filtered thermocouple temperature in °C
-    float rawTemperature = 0.0f; ///< Unfiltered raw thermocouple temperature in °C
-    float coldJunction = 0.0f;   ///< Cold junction internal IC temperature in °C
-    FaultFlags fault;            ///< Decoded fault flags
-    uint32_t timestampMs = 0;    ///< Timestamp of reading (esp_timer_get_time() in ms)
-    bool isValid = false;        ///< True if reading is valid and verified
-};
-
-/// Comprehensive MAX31856 Configuration Structure
-struct MAX31856Config {
-    ThermocoupleType tcType = ThermocoupleType::TYPE_K; ///< Thermocouple chemistry type
-    NoiseFilter filter = NoiseFilter::FILTER_50HZ;      ///< Mains noise rejection filter (50Hz / 60Hz)
-    AveragingMode averaging = AveragingMode::SAMPLES_4; ///< Internal hardware averaging mode
-    ConversionMode mode = ConversionMode::CONTINUOUS;   ///< Continuous or one-shot conversion mode
-
-    float tcHighFaultTemp = DEFAULT_TC_HIGH_FAULT_TEMP; ///< High thermocouple fault threshold (°C)
-    float tcLowFaultTemp = DEFAULT_TC_LOW_FAULT_TEMP;   ///< Low thermocouple fault threshold (°C)
-    float cjHighFaultTemp = DEFAULT_CJ_HIGH_FAULT_TEMP; ///< High cold-junction fault threshold (°C)
-    float cjLowFaultTemp = DEFAULT_CJ_LOW_FAULT_TEMP;   ///< Low cold-junction fault threshold (°C)
-    float cjOffset = 0.0f;                              ///< Cold junction calibration offset (-8.0°C to +7.9375°C)
-    float tcOffset = 0.0f;              ///< Thermocouple software calibration offset (-20.0°C to +20.0°C)
-
-    bool medianFilterEnabled = false;   ///< Enable software median spike filter
-    uint8_t medianWindowSize = 3;       ///< Median window size (3 or 5 samples)
-    bool emaFilterEnabled = true;       ///< Enable software EMA smoothing filter
-    float emaAlpha = DEFAULT_EMA_ALPHA; ///< EMA alpha smoothing factor [0.0..1.0]
-    uint8_t faultStreakLimit = DEFAULT_FAULT_STREAK_THRESHOLD; ///< Consecutive fault reads before declaring error
-};
-
 namespace detail {
 
 /**
@@ -197,9 +71,9 @@ namespace detail {
  */
 [[nodiscard]] inline uint8_t encodeCjThreshold(float tempC) {
     if (!std::isfinite(tempC)) {
-        tempC = DEFAULT_CJ_HIGH_FAULT_TEMP;
+        tempC = DEFAULT_CJ_HIGH_FAULT_TEMP_C;
     }
-    const float clamped = std::clamp(tempC, -128.0f, 127.0f);
+    const float clamped = std::clamp(tempC, CJ_FAULT_TEMP_MIN_C, CJ_FAULT_TEMP_MAX_C);
     return static_cast<uint8_t>(static_cast<int8_t>(std::round(clamped)));
 }
 
@@ -208,9 +82,9 @@ namespace detail {
  */
 [[nodiscard]] inline int16_t encodeTcThreshold(float tempC) {
     if (!std::isfinite(tempC)) {
-        tempC = DEFAULT_TC_HIGH_FAULT_TEMP;
+        tempC = DEFAULT_TC_HIGH_FAULT_TEMP_C;
     }
-    const float clamped = std::clamp(tempC, -2048.0f, 2047.9375f);
+    const float clamped = std::clamp(tempC, TC_FAULT_TEMP_MIN_C, TC_FAULT_TEMP_MAX_C);
     return static_cast<int16_t>(std::round(clamped * 16.0f));
 }
 
@@ -219,9 +93,9 @@ namespace detail {
  */
 [[nodiscard]] inline int8_t encodeCjto(float offset) {
     if (!std::isfinite(offset)) {
-        offset = 0.0f;
+        offset = DEFAULT_CJ_OFFSET_C;
     }
-    const float clamped = std::clamp(offset, -8.0f, 7.9375f);
+    const float clamped = std::clamp(offset, CJ_OFFSET_MIN_C, CJ_OFFSET_MAX_C);
     return static_cast<int8_t>(std::round(clamped * 16.0f));
 }
 

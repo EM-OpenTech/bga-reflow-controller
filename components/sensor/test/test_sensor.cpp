@@ -40,14 +40,17 @@ static void test_sensor_config_defaults() {
     TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(sensor::NoiseFilter::FILTER_50HZ), static_cast<uint8_t>(cfg.filter));
     TEST_ASSERT_FLOAT_WITHIN(0.01f, 0.3f, cfg.emaAlpha);
     TEST_ASSERT_EQUAL_UINT8(3, cfg.faultStreakLimit);
-    TEST_ASSERT_FLOAT_WITHIN(0.01f, 0.0f, cfg.cjOffset);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 0.0f, cfg.cjOffsetC);
+    TEST_ASSERT_FALSE(cfg.emaFilterEnabled);
+    TEST_ASSERT_FALSE(cfg.medianFilterEnabled);
+    TEST_ASSERT_TRUE(cfg.isValid());
 }
 
 // 2. Sensor Reading Defaults Test
 static void test_sensor_reading_defaults() {
     sensor::SensorReading reading;
-    TEST_ASSERT_FLOAT_WITHIN(0.01f, 0.0f, reading.temperature);
-    TEST_ASSERT_FLOAT_WITHIN(0.01f, 0.0f, reading.coldJunction);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 0.0f, reading.temperatureC);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 0.0f, reading.coldJunctionC);
     TEST_ASSERT_FALSE(reading.isValid);
     TEST_ASSERT_FALSE(reading.fault.openCircuit);
     TEST_ASSERT_FALSE(reading.fault.overUnderVoltage);
@@ -287,15 +290,15 @@ static void test_sensor_register_calculation_math() {
 // 13. Cached Reading Copy Semantics Test
 static void test_sensor_get_latest_copy_semantics() {
     sensor::SensorReading original;
-    original.temperature = 123.45f;
-    original.rawTemperature = 123.0f;
-    original.coldJunction = 22.5f;
+    original.temperatureC = 123.45f;
+    original.rawTemperatureC = 123.0f;
+    original.coldJunctionC = 22.5f;
     original.isValid = true;
     original.timestampMs = 5000;
 
     sensor::SensorReading copy = original;
-    TEST_ASSERT_FLOAT_WITHIN(0.01f, 123.45f, copy.temperature);
-    TEST_ASSERT_FLOAT_WITHIN(0.01f, 22.5f, copy.coldJunction);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 123.45f, copy.temperatureC);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 22.5f, copy.coldJunctionC);
     TEST_ASSERT_TRUE(copy.isValid);
     TEST_ASSERT_EQUAL_UINT32(5000, copy.timestampMs);
 }
@@ -520,15 +523,15 @@ static void test_sensor_driver_normal_read_and_filtering() {
     sensor::SensorReading r1 = sensor.read();
     TEST_ASSERT_TRUE(r1.isValid);
     TEST_ASSERT_FALSE(r1.fault.hasFault());
-    TEST_ASSERT_FLOAT_WITHIN(0.1f, 150.0f, r1.temperature);
-    TEST_ASSERT_FLOAT_WITHIN(0.1f, 25.0f, r1.coldJunction);
+    TEST_ASSERT_FLOAT_WITHIN(0.1f, 150.0f, r1.temperatureC);
+    TEST_ASSERT_FLOAT_WITHIN(0.1f, 25.0f, r1.coldJunctionC);
 
     // 2. Apply new temperature: 170.0°C
     // With EMA alpha = 0.5, filtered = 0.5 * 170 + 0.5 * 150 = 160.0°C
     mockSpiSetTemperature(170.0f, 25.0f);
     sensor::SensorReading r2 = sensor.read();
     TEST_ASSERT_TRUE(r2.isValid);
-    TEST_ASSERT_FLOAT_WITHIN(0.2f, 160.0f, r2.temperature);
+    TEST_ASSERT_FLOAT_WITHIN(0.2f, 160.0f, r2.temperatureC);
 }
 
 // 24. MAX31856 Fault Streak Deglitching & Trip Threshold Test
@@ -600,8 +603,8 @@ static void test_sensor_driver_apply_config() {
     TEST_ASSERT_TRUE(sensor.begin(true));
 
     sensor::MAX31856Config newCfg = cfg;
-    newCfg.cjOffset = 2.0f;
-    newCfg.tcHighFaultTemp = 350.0f;
+    newCfg.cjOffsetC = 2.0f;
+    newCfg.tcHighFaultTempC = 350.0f;
     newCfg.tcType = sensor::ThermocoupleType::TYPE_J;
     newCfg.averaging = sensor::AveragingMode::SAMPLES_4;
     newCfg.filter = sensor::NoiseFilter::FILTER_60HZ;
@@ -646,7 +649,7 @@ static void test_sensor_driver_filter_reset_oneshot_and_bounds() {
     mockSpiSetTemperature(215.5f, 25.0f);
     sensor::SensorReading rPass = sensor.read();
     TEST_ASSERT_TRUE(rPass.isValid);
-    TEST_ASSERT_FLOAT_WITHIN(0.01f, 215.5f, rPass.temperature);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 215.5f, rPass.temperatureC);
 
     // 2. Filter reset
     sensor.resetFilter(180.0f);
@@ -763,7 +766,7 @@ static void test_sensor_driver_verify_config_mismatches() {
     // 2. Threshold mismatch (corrupt CJHF in mock register 3)
     g_mockSpiRegisters[3] = 0x11; // corrupt CJHF
     TEST_ASSERT_FALSE(sensor.verifyConfig(0x90, 0x03, 0));
-    g_mockSpiRegisters[3] = sensor::detail::encodeCjThreshold(cfg.cjHighFaultTemp);
+    g_mockSpiRegisters[3] = sensor::detail::encodeCjThreshold(cfg.cjHighFaultTempC);
 }
 
 // 33. MAX31856 Driver Begin with Startup Priming Test
@@ -793,13 +796,13 @@ static void test_sensor_driver_apply_config_branches() {
 
     // 1. Thresholds changed only
     sensor::MAX31856Config c1 = cfg;
-    c1.tcLowFaultTemp = -5.0f;
-    c1.cjHighFaultTemp = 75.0f;
+    c1.tcLowFaultTempC = -5.0f;
+    c1.cjHighFaultTempC = 75.0f;
     TEST_ASSERT_TRUE(sensor.applyConfig(c1));
 
     // 2. CJTO changed only
     sensor::MAX31856Config c2 = c1;
-    c2.cjOffset = -1.5f;
+    c2.cjOffsetC = -1.5f;
     TEST_ASSERT_TRUE(sensor.applyConfig(c2));
 
     // 3. Operating mode and filter changed
@@ -823,7 +826,7 @@ static void test_sensor_driver_apply_config_branches() {
 
     // 6. verifyConfig failure inside applyConfig
     g_mockSpiFailTransmit = true;
-    c4.cjOffset = 3.0f;
+    c4.cjOffsetC = 3.0f;
     TEST_ASSERT_FALSE(sensor.applyConfig(c4));
     g_mockSpiFailTransmit = false;
 }
@@ -845,9 +848,9 @@ static void test_sensor_driver_nan_inf_robustness() {
     sensor.resetFilter(negInf);
 
     // 2. encode helpers with NaN / Inf
-    TEST_ASSERT_EQUAL_UINT8(sensor::detail::encodeCjThreshold(sensor::DEFAULT_CJ_HIGH_FAULT_TEMP),
+    TEST_ASSERT_EQUAL_UINT8(sensor::detail::encodeCjThreshold(sensor::DEFAULT_CJ_HIGH_FAULT_TEMP_C),
                             sensor::detail::encodeCjThreshold(qnan));
-    TEST_ASSERT_EQUAL_INT16(sensor::detail::encodeTcThreshold(sensor::DEFAULT_TC_HIGH_FAULT_TEMP),
+    TEST_ASSERT_EQUAL_INT16(sensor::detail::encodeTcThreshold(sensor::DEFAULT_TC_HIGH_FAULT_TEMP_C),
                             sensor::detail::encodeTcThreshold(posInf));
     TEST_ASSERT_EQUAL_INT8(0, sensor::detail::encodeCjto(qnan));
     TEST_ASSERT_EQUAL_INT8(0, sensor::detail::encodeCjto(negInf));
@@ -944,7 +947,7 @@ static void test_sensor_driver_fault_streak_saturation_and_ema_seeding() {
     mockSpiSetTemperature(150.0f, 25.0f);
     sensor::SensorReading rClean = sensor.read();
     TEST_ASSERT_TRUE(rClean.isValid);
-    TEST_ASSERT_FLOAT_WITHIN(0.1f, 150.0f, rClean.temperature);
+    TEST_ASSERT_FLOAT_WITHIN(0.1f, 150.0f, rClean.temperatureC);
 }
 
 // 39. MAX31856 applyConfig Threshold & CJTO Write Failures Test
@@ -957,14 +960,14 @@ static void test_sensor_driver_apply_config_write_failures() {
     // 1. Thresholds write failure
     g_mockSpiFailOnReg = 3; // CJHF
     sensor::MAX31856Config c1 = cfg;
-    c1.tcHighFaultTemp = 400.0f;
+    c1.tcHighFaultTempC = 400.0f;
     TEST_ASSERT_FALSE(sensor.applyConfig(c1));
     g_mockSpiFailOnReg = -1;
 
     // 2. CJTO write failure
     g_mockSpiFailOnReg = 9; // CJTO
     sensor::MAX31856Config c2 = cfg;
-    c2.cjOffset = 3.5f;
+    c2.cjOffsetC = 3.5f;
     TEST_ASSERT_FALSE(sensor.applyConfig(c2));
     g_mockSpiFailOnReg = -1;
 
@@ -972,7 +975,7 @@ static void test_sensor_driver_apply_config_write_failures() {
     g_mockSpiCorruptReadReg = 9; // Corrupt CJTO readback
     g_mockSpiCorruptVal = 0x7F;
     sensor::MAX31856Config c3 = cfg;
-    c3.cjOffset = 1.0f;
+    c3.cjOffsetC = 1.0f;
     TEST_ASSERT_FALSE(sensor.applyConfig(c3));
     g_mockSpiCorruptReadReg = -1;
 }
@@ -1055,8 +1058,80 @@ static void test_sensor_driver_failsafe_sentinel_on_fault() {
     sensor.read();
     sensor::SensorReading r3 = sensor.read();
     TEST_ASSERT_FALSE(r3.isValid);
-    TEST_ASSERT_FLOAT_WITHIN(0.01f, sensor::FAILSAFE_DISCONNECTED_TEMP_C, r3.temperature);
-    TEST_ASSERT_FLOAT_WITHIN(0.01f, sensor::FAILSAFE_DISCONNECTED_TEMP_C, r3.rawTemperature);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, sensor::FAILSAFE_DISCONNECTED_TEMP_C, r3.temperatureC);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, sensor::FAILSAFE_DISCONNECTED_TEMP_C, r3.rawTemperatureC);
+}
+#endif
+
+// 42. MAX31856Config::isValid() Boundary Validation Test
+static void test_sensor_config_is_valid_boundaries() {
+    sensor::MAX31856Config cfg;
+    TEST_ASSERT_TRUE(cfg.isValid());
+
+    // Inverted TC thresholds
+    sensor::MAX31856Config badTc = cfg;
+    badTc.tcLowFaultTempC = 300.0f;
+    badTc.tcHighFaultTempC = 300.0f;
+    TEST_ASSERT_FALSE(badTc.isValid());
+
+    // Inverted CJ thresholds
+    sensor::MAX31856Config badCj = cfg;
+    badCj.cjLowFaultTempC = 90.0f;
+    badCj.cjHighFaultTempC = 85.0f;
+    TEST_ASSERT_FALSE(badCj.isValid());
+
+    // Out-of-range CJTO offset
+    sensor::MAX31856Config badCjto = cfg;
+    badCjto.cjOffsetC = 8.0f;
+    TEST_ASSERT_FALSE(badCjto.isValid());
+
+    // Zero faultStreakLimit
+    sensor::MAX31856Config badStreak = cfg;
+    badStreak.faultStreakLimit = 0U;
+    TEST_ASSERT_FALSE(badStreak.isValid());
+}
+
+#if defined(HOST_TEST)
+// 43. Filter Hold During Fault Deglitch & applyConfig() Rollback Test
+static void test_sensor_driver_deglitch_filter_hold_and_rollback() {
+    mockSpiResetRegisters();
+    sensor::MAX31856Config cfg;
+    cfg.emaFilterEnabled = true;
+    cfg.emaAlpha = 0.5f;
+    cfg.faultStreakLimit = 3U;
+    sensor::MAX31856 sensor(SPI2_HOST, static_cast<gpio_num_t>(10), cfg);
+    TEST_ASSERT_TRUE(sensor.begin(true));
+
+    // Seed EMA at 100.0°C
+    mockSpiSetTemperature(100.0f, 25.0f);
+    g_mockSpiRegisters[15] = 0x00;
+    sensor::SensorReading clean = sensor.read();
+    TEST_ASSERT_TRUE(clean.isValid);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 100.0f, clean.temperatureC);
+
+    // Inject transient open-circuit fault with bogus 500°C ADC reading (within deglitch window)
+    mockSpiSetTemperature(500.0f, 25.0f);
+    g_mockSpiRegisters[15] = 0x01;
+    sensor::SensorReading deglitch = sensor.read();
+    TEST_ASSERT_TRUE(deglitch.isValid);
+    TEST_ASSERT_TRUE(deglitch.fault.openCircuit);
+    // Filter must hold 100.0°C instead of being polluted by 500.0°C
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 100.0f, deglitch.temperatureC);
+
+    // Failed applyConfig() must roll back _config (and not update FilterChain tcOffsetC)
+    sensor::MAX31856Config badCfg = cfg;
+    badCfg.tcOffsetC = 15.0f;
+    badCfg.cjOffsetC = 2.0f;
+    g_mockSpiFailOnReg = 9; // Fail on REG_CJTO
+    TEST_ASSERT_FALSE(sensor.applyConfig(badCfg));
+    g_mockSpiFailOnReg = -1;
+
+    // Clean read must still use tcOffsetC = 0.0f (rolled back), not 15.0f
+    mockSpiSetTemperature(100.0f, 25.0f);
+    g_mockSpiRegisters[15] = 0x00;
+    sensor::SensorReading afterRollback = sensor.read();
+    TEST_ASSERT_TRUE(afterRollback.isValid);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 100.0f, afterRollback.temperatureC);
 }
 #endif
 
@@ -1087,6 +1162,7 @@ void run_sensor_tests() {
     RUN_TEST(test_sensor_fault_streak_no_overflow);
     RUN_TEST(test_sensor_por_brownout_detection);
     RUN_TEST(test_sensor_post_pattern_toggle_logic);
+    RUN_TEST(test_sensor_config_is_valid_boundaries);
 #if defined(HOST_TEST)
     RUN_TEST(test_sensor_driver_lifecycle_and_post);
     RUN_TEST(test_sensor_driver_normal_read_and_filtering);
@@ -1109,5 +1185,6 @@ void run_sensor_tests() {
     RUN_TEST(test_sensor_driver_init_retries_and_step_failures);
     RUN_TEST(test_sensor_driver_por_recovery_lifecycle_edges);
     RUN_TEST(test_sensor_driver_failsafe_sentinel_on_fault);
+    RUN_TEST(test_sensor_driver_deglitch_filter_hold_and_rollback);
 #endif
 }

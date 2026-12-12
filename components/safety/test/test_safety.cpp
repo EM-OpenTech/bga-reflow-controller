@@ -49,10 +49,10 @@ static void test_safety_overtemp() {
     safety::SafetyWatchdog watchdog(outputs);
 
     sensor::SensorReading topReading;
-    topReading.temperature = 295.0f;
+    topReading.temperatureC = 295.0f;
     topReading.isValid = true;
     sensor::SensorReading botReading;
-    botReading.temperature = 100.0f;
+    botReading.temperatureC = 100.0f;
     botReading.isValid = true;
 
     bool faultDetected = watchdog.check(topReading, botReading, 0.0f, 0.0f);
@@ -69,10 +69,10 @@ static void test_safety_bottom_overtemp() {
     safety::SafetyWatchdog watchdog(outputs);
 
     sensor::SensorReading topReading;
-    topReading.temperature = 150.0f;
+    topReading.temperatureC = 150.0f;
     topReading.isValid = true;
     sensor::SensorReading botReading;
-    botReading.temperature = 285.0f;
+    botReading.temperatureC = 285.0f;
     botReading.isValid = true;
 
     bool faultDetected = watchdog.check(topReading, botReading, 0.0f, 0.0f);
@@ -89,10 +89,10 @@ static void test_safety_undertemp() {
     safety::SafetyWatchdog watchdog(outputs);
 
     sensor::SensorReading topReading;
-    topReading.temperature = 2.0f; // Below default 5.0°C
+    topReading.temperatureC = 2.0f; // Below default 5.0°C
     topReading.isValid = true;
     sensor::SensorReading botReading;
-    botReading.temperature = 25.0f;
+    botReading.temperatureC = 25.0f;
     botReading.isValid = true;
 
     bool faultDetected = watchdog.check(topReading, botReading, 0.0f, 0.0f);
@@ -120,11 +120,11 @@ static void test_safety_disconnect() {
     safety::SafetyWatchdog watchdog(outputs);
 
     sensor::SensorReading topReading;
-    topReading.temperature = NAN;
+    topReading.temperatureC = NAN;
     topReading.isValid = false;
     topReading.fault.openCircuit = true;
     sensor::SensorReading botReading;
-    botReading.temperature = 100.0f;
+    botReading.temperatureC = 100.0f;
     botReading.isValid = true;
 
     bool faultDetected = watchdog.check(topReading, botReading, 0.0f, 0.0f);
@@ -141,12 +141,12 @@ static void test_safety_ic_hardware_fault() {
     safety::SafetyWatchdog watchdog(outputs);
 
     sensor::SensorReading topReading;
-    topReading.temperature = 100.0f;
+    topReading.temperatureC = 100.0f;
     topReading.isValid = true;
     topReading.fault.openCircuit = true; // IC hardware fault flag
     topReading.fault.rawByte = 0x01;
     sensor::SensorReading botReading;
-    botReading.temperature = 100.0f;
+    botReading.temperatureC = 100.0f;
     botReading.isValid = true;
 
     bool faultDetected = watchdog.check(topReading, botReading, 0.0f, 0.0f);
@@ -166,10 +166,10 @@ static void test_safety_stuck_ssr() {
     safety::SafetyWatchdog watchdog(outputs, cfg);
 
     sensor::SensorReading topReading;
-    topReading.temperature = 100.0f;
+    topReading.temperatureC = 100.0f;
     topReading.isValid = true;
     sensor::SensorReading botReading;
-    botReading.temperature = 50.0f;
+    botReading.temperatureC = 50.0f;
     botReading.isValid = true;
 
     // First check activates stuck SSR monitoring (power = 0%, temp > 50°C)
@@ -177,7 +177,7 @@ static void test_safety_stuck_ssr() {
     TEST_ASSERT_FALSE(watchdog.hasFault());
 
     // Second check with temp rising 5°C (> 2°C threshold) while power is 0%
-    topReading.temperature = 105.0f;
+    topReading.temperatureC = 105.0f;
     bool faultDetected = watchdog.check(topReading, botReading, 0.0f, 0.0f);
     TEST_ASSERT_TRUE(faultDetected);
     TEST_ASSERT_TRUE(watchdog.hasFault());
@@ -195,10 +195,10 @@ static void test_safety_no_rise() {
     safety::SafetyWatchdog watchdog(outputs, cfg);
 
     sensor::SensorReading topReading;
-    topReading.temperature = 60.0f;
+    topReading.temperatureC = 60.0f;
     topReading.isValid = true;
     sensor::SensorReading botReading;
-    botReading.temperature = 50.0f;
+    botReading.temperatureC = 50.0f;
     botReading.isValid = true;
 
     // Power 100%, setpoint 200°C (far from target: 200 - 60 = 140°C > 20°C)
@@ -220,10 +220,10 @@ static void test_safety_reset() {
     safety::SafetyWatchdog watchdog(outputs);
 
     sensor::SensorReading topReading;
-    topReading.temperature = 295.0f;
+    topReading.temperatureC = 295.0f;
     topReading.isValid = true;
     sensor::SensorReading botReading;
-    botReading.temperature = 25.0f;
+    botReading.temperatureC = 25.0f;
     botReading.isValid = true;
 
     watchdog.check(topReading, botReading, 0.0f, 0.0f);
@@ -248,40 +248,40 @@ static void test_safety_fault_strings() {
 
     // Trigger OVERTEMP_TOP
     sensor::SensorReading topReading;
-    topReading.temperature = 295.0f;
+    topReading.temperatureC = 295.0f;
     topReading.isValid = true;
     sensor::SensorReading botReading;
-    botReading.temperature = 100.0f;
+    botReading.temperatureC = 100.0f;
     botReading.isValid = true;
     watchdog.check(topReading, botReading, 0.0f, 0.0f);
     TEST_ASSERT_NOT_NULL(strstr(watchdog.getFaultString(), "Top heater overtemperature"));
 
     // Trigger OVERTEMP_BOTTOM
     watchdog.reset();
-    topReading.temperature = 100.0f;
-    botReading.temperature = 295.0f;
+    topReading.temperatureC = 100.0f;
+    botReading.temperatureC = 295.0f;
     watchdog.check(topReading, botReading, 0.0f, 0.0f);
     TEST_ASSERT_NOT_NULL(strstr(watchdog.getFaultString(), "Bottom heater overtemperature"));
 
     // Trigger UNDERTEMP_TOP
     watchdog.reset();
-    topReading.temperature = 2.0f;
-    botReading.temperature = 100.0f;
+    topReading.temperatureC = 2.0f;
+    botReading.temperatureC = 100.0f;
     watchdog.check(topReading, botReading, 0.0f, 0.0f);
     TEST_ASSERT_NOT_NULL(strstr(watchdog.getFaultString(), "Top heater undertemperature"));
 
     // Trigger UNDERTEMP_BOTTOM
     watchdog.reset();
-    topReading.temperature = 100.0f;
-    botReading.temperature = 2.0f;
+    topReading.temperatureC = 100.0f;
+    botReading.temperatureC = 2.0f;
     watchdog.check(topReading, botReading, 0.0f, 0.0f);
     TEST_ASSERT_NOT_NULL(strstr(watchdog.getFaultString(), "Bottom heater undertemperature"));
 
     // Trigger SENSOR_FAULT_TOP
     watchdog.reset();
-    topReading.temperature = 100.0f;
+    topReading.temperatureC = 100.0f;
     topReading.isValid = false;
-    botReading.temperature = 100.0f;
+    botReading.temperatureC = 100.0f;
     watchdog.check(topReading, botReading, 0.0f, 0.0f);
     TEST_ASSERT_NOT_NULL(strstr(watchdog.getFaultString(), "Top sensor"));
 
@@ -313,33 +313,33 @@ static void test_safety_fault_strings() {
     watchdog.reset();
     botReading.fault.openCircuit = false;
     botReading.fault.rawByte = 0x00;
-    topReading.temperature = 100.0f;
+    topReading.temperatureC = 100.0f;
     watchdog.check(topReading, botReading, 0.0f, 0.0f);
-    topReading.temperature = 106.0f;
+    topReading.temperatureC = 106.0f;
     watchdog.check(topReading, botReading, 0.0f, 0.0f);
     TEST_ASSERT_NOT_NULL(strstr(watchdog.getFaultString(), "Top SSR stuck"));
 
     // Trigger STUCK_SSR_BOTTOM
     watchdog.reset();
-    topReading.temperature = 100.0f;
-    botReading.temperature = 100.0f;
+    topReading.temperatureC = 100.0f;
+    botReading.temperatureC = 100.0f;
     watchdog.check(topReading, botReading, 0.0f, 0.0f);
-    botReading.temperature = 106.0f;
+    botReading.temperatureC = 106.0f;
     watchdog.check(topReading, botReading, 0.0f, 0.0f);
     TEST_ASSERT_NOT_NULL(strstr(watchdog.getFaultString(), "Bottom SSR stuck"));
 
     // Trigger NO_RISE_TOP
     watchdog.reset();
-    topReading.temperature = 60.0f;
-    botReading.temperature = 60.0f;
+    topReading.temperatureC = 60.0f;
+    botReading.temperatureC = 60.0f;
     watchdog.check(topReading, botReading, 100.0f, 0.0f, 200.0f, 0.0f);
     watchdog.check(topReading, botReading, 100.0f, 0.0f, 200.0f, 0.0f);
     TEST_ASSERT_NOT_NULL(strstr(watchdog.getFaultString(), "Top heater failed"));
 
     // Trigger NO_RISE_BOTTOM
     watchdog.reset();
-    topReading.temperature = 60.0f;
-    botReading.temperature = 60.0f;
+    topReading.temperatureC = 60.0f;
+    botReading.temperatureC = 60.0f;
     watchdog.check(topReading, botReading, 0.0f, 100.0f, 0.0f, 200.0f);
     watchdog.check(topReading, botReading, 0.0f, 100.0f, 0.0f, 200.0f);
     TEST_ASSERT_NOT_NULL(strstr(watchdog.getFaultString(), "Bottom heater failed"));
@@ -354,10 +354,10 @@ static void test_safety_bypass_disabled() {
 
     // Provide invalid readings & extreme overtemp
     sensor::SensorReading topReading;
-    topReading.temperature = 350.0f;
+    topReading.temperatureC = 350.0f;
     topReading.isValid = false;
     sensor::SensorReading botReading;
-    botReading.temperature = 350.0f;
+    botReading.temperatureC = 350.0f;
     botReading.isValid = false;
 
     bool faultDetected = watchdog.check(topReading, botReading, 100.0f, 100.0f);
@@ -372,10 +372,10 @@ static void test_safety_nan_protection() {
     safety::SafetyWatchdog watchdog(outputs);
 
     sensor::SensorReading topReading;
-    topReading.temperature = NAN;
+    topReading.temperatureC = NAN;
     topReading.isValid = true; // Claimed valid, but numeric value is NaN
     sensor::SensorReading botReading;
-    botReading.temperature = 25.0f;
+    botReading.temperatureC = 25.0f;
     botReading.isValid = true;
 
     bool fault = watchdog.check(topReading, botReading, 0.0f, 0.0f);
@@ -391,10 +391,10 @@ static void test_safety_multi_channel_simultaneous_fault() {
 
     // Both Top and Bottom report simultaneous critical overtemperatures (>280°C)
     sensor::SensorReading topReading;
-    topReading.temperature = 295.0f;
+    topReading.temperatureC = 295.0f;
     topReading.isValid = true;
     sensor::SensorReading botReading;
-    botReading.temperature = 290.0f;
+    botReading.temperatureC = 290.0f;
     botReading.isValid = true;
 
     bool fault = watchdog.check(topReading, botReading, 0.0f, 0.0f);
@@ -409,10 +409,10 @@ static void test_safety_bottom_undertemp() {
     safety::SafetyWatchdog watchdog(outputs);
 
     sensor::SensorReading topReading;
-    topReading.temperature = 25.0f;
+    topReading.temperatureC = 25.0f;
     topReading.isValid = true;
     sensor::SensorReading botReading;
-    botReading.temperature = 2.0f; // Below default 5.0°C
+    botReading.temperatureC = 2.0f; // Below default 5.0°C
     botReading.isValid = true;
 
     bool faultDetected = watchdog.check(topReading, botReading, 0.0f, 0.0f);
@@ -429,10 +429,10 @@ static void test_safety_bottom_disconnect() {
     safety::SafetyWatchdog watchdog(outputs);
 
     sensor::SensorReading topReading;
-    topReading.temperature = 100.0f;
+    topReading.temperatureC = 100.0f;
     topReading.isValid = true;
     sensor::SensorReading botReading;
-    botReading.temperature = 100.0f;
+    botReading.temperatureC = 100.0f;
     botReading.isValid = false; // Disconnected wire / SPI fail
 
     bool faultDetected = watchdog.check(topReading, botReading, 0.0f, 0.0f);
@@ -449,10 +449,10 @@ static void test_safety_bottom_ic_hardware_fault() {
     safety::SafetyWatchdog watchdog(outputs);
 
     sensor::SensorReading topReading;
-    topReading.temperature = 100.0f;
+    topReading.temperatureC = 100.0f;
     topReading.isValid = true;
     sensor::SensorReading botReading;
-    botReading.temperature = 100.0f;
+    botReading.temperatureC = 100.0f;
     botReading.isValid = true;
     botReading.fault.openCircuit = true;
     botReading.fault.rawByte = 0x01;
@@ -474,10 +474,10 @@ static void test_safety_bottom_stuck_ssr() {
     safety::SafetyWatchdog watchdog(outputs, cfg);
 
     sensor::SensorReading topReading;
-    topReading.temperature = 50.0f;
+    topReading.temperatureC = 50.0f;
     topReading.isValid = true;
     sensor::SensorReading botReading;
-    botReading.temperature = 100.0f;
+    botReading.temperatureC = 100.0f;
     botReading.isValid = true;
 
     // First check activates stuck SSR monitoring on bottom
@@ -485,7 +485,7 @@ static void test_safety_bottom_stuck_ssr() {
     TEST_ASSERT_FALSE(watchdog.hasFault());
 
     // Second check with bottom temp rising 5°C (> 2°C threshold) while power is 0%
-    botReading.temperature = 105.0f;
+    botReading.temperatureC = 105.0f;
     bool faultDetected = watchdog.check(topReading, botReading, 0.0f, 0.0f);
     TEST_ASSERT_TRUE(faultDetected);
     TEST_ASSERT_TRUE(watchdog.hasFault());
@@ -503,10 +503,10 @@ static void test_safety_bottom_no_rise() {
     safety::SafetyWatchdog watchdog(outputs, cfg);
 
     sensor::SensorReading topReading;
-    topReading.temperature = 50.0f;
+    topReading.temperatureC = 50.0f;
     topReading.isValid = true;
     sensor::SensorReading botReading;
-    botReading.temperature = 60.0f;
+    botReading.temperatureC = 60.0f;
     botReading.isValid = true;
 
     // Bottom power 100%, setpoint 200°C
@@ -528,10 +528,10 @@ static void test_safety_bottom_nan_protection() {
     safety::SafetyWatchdog watchdog(outputs);
 
     sensor::SensorReading topReading;
-    topReading.temperature = 25.0f;
+    topReading.temperatureC = 25.0f;
     topReading.isValid = true;
     sensor::SensorReading botReading;
-    botReading.temperature = NAN;
+    botReading.temperatureC = NAN;
     botReading.isValid = true;
 
     bool fault = watchdog.check(topReading, botReading, 0.0f, 0.0f);
@@ -548,10 +548,10 @@ static void test_safety_sustained_fault_inhibit() {
     safety::SafetyWatchdog watchdog(outputs);
 
     sensor::SensorReading topReading;
-    topReading.temperature = 295.0f; // Over-temperature
+    topReading.temperatureC = 295.0f; // Over-temperature
     topReading.isValid = true;
     sensor::SensorReading botReading;
-    botReading.temperature = 100.0f;
+    botReading.temperatureC = 100.0f;
     botReading.isValid = true;
 
     // 1. Initial fault trip
@@ -560,7 +560,7 @@ static void test_safety_sustained_fault_inhibit() {
     TEST_ASSERT_TRUE(outputs.isInhibited());
 
     // 2. Second tick: temperatures have cooled to safe 100°C, but fault is latched
-    topReading.temperature = 100.0f;
+    topReading.temperatureC = 100.0f;
     bool sustainedTrip = watchdog.check(topReading, botReading, 0.0f, 0.0f);
     TEST_ASSERT_TRUE(sustainedTrip);
     TEST_ASSERT_TRUE(outputs.isInhibited());

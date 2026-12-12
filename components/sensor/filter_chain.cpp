@@ -42,22 +42,22 @@ void MedianFilter::setEnabled(bool enabled) {
 }
 
 void MedianFilter::setWindowSize(uint8_t windowSize) {
-    const uint8_t sanitized = (windowSize == 5U) ? 5U : MEDIAN_DEFAULT_WINDOW;
+    const uint8_t sanitized = (windowSize == MEDIAN_MAX_WINDOW) ? MEDIAN_MAX_WINDOW : MEDIAN_DEFAULT_WINDOW;
     if (_windowSize != sanitized) {
         _windowSize = sanitized;
         reset();
     }
 }
 
-float MedianFilter::apply(float value_C) {
-    if (!std::isfinite(value_C)) {
+float MedianFilter::apply(float valueC) {
+    if (!std::isfinite(valueC)) {
         return (_count > 0U) ? _ring.at((_index + _windowSize - 1U) % _windowSize) : 0.0f;
     }
     if (!_enabled) {
-        return value_C;
+        return valueC;
     }
 
-    _ring.at(_index) = value_C;
+    _ring.at(_index) = valueC;
     _index = static_cast<uint8_t>((_index + 1U) % _windowSize);
     if (_count < _windowSize) {
         _count++;
@@ -74,18 +74,18 @@ void MedianFilter::reset() {
     _ring.fill(0.0f);
 }
 
-void MedianFilter::reset(float initialValue_C) {
-    if (!std::isfinite(initialValue_C)) {
+void MedianFilter::reset(float initialValueC) {
+    if (!std::isfinite(initialValueC)) {
         reset();
         return;
     }
-    _ring.fill(initialValue_C);
+    _ring.fill(initialValueC);
     _count = _windowSize;
     _index = 0U;
 }
 
 // ============================================================================
-// EmaFilter Implementation
+// Exponential Moving Average (EMA) Filter
 // ============================================================================
 
 void EmaFilter::setEnabled(bool enabled) {
@@ -93,43 +93,43 @@ void EmaFilter::setEnabled(bool enabled) {
 }
 
 void EmaFilter::setAlpha(float alpha) {
-    if (std::isfinite(alpha) && alpha >= 0.01f && alpha <= 1.0f) {
+    if (std::isfinite(alpha) && alpha >= EMA_MIN_ALPHA && alpha <= EMA_MAX_ALPHA) {
         _alpha = alpha;
     }
 }
 
-float EmaFilter::apply(float value_C, bool canSeed) {
-    if (!std::isfinite(value_C)) {
-        return _initialized ? _state_C : 0.0f;
+float EmaFilter::apply(float valueC, bool canSeed) {
+    if (!std::isfinite(valueC)) {
+        return _initialized ? _stateC : 0.0f;
     }
     if (!_enabled) {
-        _state_C = value_C;
-        return value_C;
+        _stateC = valueC;
+        return valueC;
     }
 
     if (!_initialized) {
         if (canSeed) {
-            _state_C = value_C;
+            _stateC = valueC;
             _initialized = true;
         }
-        return value_C;
+        return valueC;
     }
 
-    _state_C = (_alpha * value_C) + ((1.0f - _alpha) * _state_C);
-    return _state_C;
+    _stateC = (_alpha * valueC) + ((1.0f - _alpha) * _stateC);
+    return _stateC;
 }
 
 void EmaFilter::reset() {
     _initialized = false;
-    _state_C = 0.0f;
+    _stateC = 0.0f;
 }
 
-void EmaFilter::reset(float initialValue_C) {
-    if (!std::isfinite(initialValue_C)) {
+void EmaFilter::reset(float initialValueC) {
+    if (!std::isfinite(initialValueC)) {
         reset();
         return;
     }
-    _state_C = initialValue_C;
+    _stateC = initialValueC;
     _initialized = true;
 }
 
@@ -137,9 +137,17 @@ void EmaFilter::reset(float initialValue_C) {
 // FilterChain Implementation (+TC Offset -> Median -> EMA)
 // ============================================================================
 
-void FilterChain::setTcOffset(float offset_C) {
-    if (std::isfinite(offset_C)) {
-        _tcOffset_C = std::clamp(offset_C, -20.0f, 20.0f);
+void FilterChain::applyConfig(const FilterConfig& config) {
+    setTcOffset(config.tcOffsetC);
+    setMedianEnabled(config.medianEnabled);
+    setMedianWindowSize(config.medianWindowSize);
+    setEmaEnabled(config.emaEnabled);
+    setEmaAlpha(config.emaAlpha);
+}
+
+void FilterChain::setTcOffset(float offsetC) {
+    if (std::isfinite(offsetC)) {
+        _tcOffsetC = std::clamp(offsetC, TC_OFFSET_MIN_C, TC_OFFSET_MAX_C);
     }
 }
 
@@ -159,14 +167,14 @@ void FilterChain::setEmaAlpha(float alpha) {
     _ema.setAlpha(alpha);
 }
 
-float FilterChain::apply(float rawTemp_C, bool canSeed) {
-    if (!std::isfinite(rawTemp_C)) {
-        return _ema.apply(rawTemp_C, false);
+float FilterChain::apply(float rawTempC, bool canSeed) {
+    if (!std::isfinite(rawTempC)) {
+        return _ema.apply(rawTempC, false);
     }
 
-    const float calibrated_C = rawTemp_C + _tcOffset_C;
-    const float medianOut_C = _median.apply(calibrated_C);
-    return _ema.apply(medianOut_C, canSeed);
+    const float calibratedC = rawTempC + _tcOffsetC;
+    const float medianOutC = _median.apply(calibratedC);
+    return _ema.apply(medianOutC, canSeed);
 }
 
 void FilterChain::reset() {
@@ -174,10 +182,14 @@ void FilterChain::reset() {
     _ema.reset();
 }
 
-void FilterChain::reset(float initialTemp_C) {
-    const float calibrated_C = std::isfinite(initialTemp_C) ? (initialTemp_C + _tcOffset_C) : 25.0f;
-    _median.reset(calibrated_C);
-    _ema.reset(calibrated_C);
+void FilterChain::reset(float initialTempC) {
+    if (!std::isfinite(initialTempC)) {
+        reset();
+        return;
+    }
+    const float calibratedC = initialTempC + _tcOffsetC;
+    _median.reset(calibratedC);
+    _ema.reset(calibratedC);
 }
 
 } // namespace filter

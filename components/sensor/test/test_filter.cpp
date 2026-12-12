@@ -93,6 +93,39 @@ static void test_filter_chain_offset_median_ema() {
     TEST_ASSERT_FLOAT_WITHIN(0.01f, -20.0f, chain.getTcOffset());
 }
 
+// 4. FilterConfig validation, applyConfig(), and reset(NaN) behavior
+static void test_filter_config_validation_and_reset_nan() {
+    filter::FilterConfig cfg;
+    TEST_ASSERT_FALSE(cfg.medianEnabled);
+    TEST_ASSERT_FALSE(cfg.emaEnabled);
+    TEST_ASSERT_TRUE(cfg.isValid());
+
+    // Invalid bounds must fail isValid()
+    filter::FilterConfig badOffset = cfg;
+    badOffset.tcOffsetC = 25.0f;
+    TEST_ASSERT_FALSE(badOffset.isValid());
+
+    filter::FilterConfig badWindow = cfg;
+    badWindow.medianWindowSize = 4U;
+    TEST_ASSERT_FALSE(badWindow.isValid());
+
+    filter::FilterConfig badAlpha = cfg;
+    badAlpha.emaAlpha = 0.0f;
+    TEST_ASSERT_FALSE(badAlpha.isValid());
+
+    // applyConfig() configures full chain
+    filter::FilterChain chain;
+    cfg.tcOffsetC = 5.0f;
+    cfg.emaEnabled = true;
+    cfg.emaAlpha = 0.5f;
+    chain.applyConfig(cfg);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 105.0f, chain.apply(100.0f, true));
+
+    // reset(NaN) must clear state without seeding a 25°C fallback
+    chain.reset(std::numeric_limits<float>::quiet_NaN());
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 205.0f, chain.apply(200.0f, true));
+}
+
 // ============================================================================
 // TEST RUNNER ENTRY POINT
 // ============================================================================
@@ -101,4 +134,5 @@ void run_filter_tests() {
     RUN_TEST(test_filter_median_spike_rejection);
     RUN_TEST(test_filter_ema_smoothing_and_seeding);
     RUN_TEST(test_filter_chain_offset_median_ema);
+    RUN_TEST(test_filter_config_validation_and_reset_nan);
 }

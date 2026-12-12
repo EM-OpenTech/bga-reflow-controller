@@ -79,7 +79,7 @@ void safetyTask(void* pvParameters) {
             const char* faultReason = ctx->safety.getFaultString();
             ESP_LOGE(TAG, "Safety fault triggered: %s", faultReason);
             // Latch emergency fault in FSM
-            ctx->fsm.triggerFault(snap.top.temperature, snap.bottom.temperature, faultReason);
+            ctx->fsm.triggerFault(snap.top.temperatureC, snap.bottom.temperatureC, faultReason);
         } else if (!faultDetected && lastFaultState) {
             ESP_LOGI(TAG, "Safety fault condition cleared.");
         }
