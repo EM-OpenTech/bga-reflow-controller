@@ -11,6 +11,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+* **output:** Closed Core 1 preemption TOCTOU race between `OutputManager::setSsrTop()`/`setSsrBottom()` and `setInhibit()`/`setSimulationMode()` using `SsrCriticalGuard` (`portMUX_TYPE`), and cleared latched SSR states on `setInhibit(true)`.
+* **output:** Hardened `OutputSystemConfig::validate()` against out-of-range GPIOs (`< GPIO_NUM_0` / `>= GPIO_NUM_MAX`) and conflicting simultaneous pull-up/pull-down configuration.
+* **output:** Added `BuzzerCriticalGuard` synchronization and `esp_timer_start_once()` error handling in `BuzzerPlayer` to prevent race conditions or stuck-ON buzzer states.
 * **MAX31856 (`components/sensor`):** Fixed `ESP_LOGE` format-string mismatches in `verifyConfig()` and `uint32_t` format casts in `begin()`.
 * **MAX31856 (`components/sensor`):** Added atomic `_config` rollback on SPI/verification failure in `applyConfig()`, prevented faulted ADC samples from polluting `FilterChain` during fault-streak deglitching, and reset `_faultStreak` / `_faultLogged` on POR recovery.
 * **Filter (`components/sensor`):** Replaced the `25.0f` fallback in `FilterChain::reset(NaN)` with an uninitialized `reset()`.
@@ -20,6 +23,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+* **output:** Renamed `DZC_FULL_SCALE` / `DZC_PHASE_STAGGER_HALF` to `DZC_FULL_SCALE_PERMILLE` / `DZC_PHASE_STAGGER_HALF_PERMILLE` and `setPower(float percent)` to `setPower(float powerPercent)`.
+* **output:** Added `freertos` to `REQUIRES` in `components/output/CMakeLists.txt` and unified `std::memory_order_relaxed` stores in `OutputManager`.
+* **output:** Extracted `BuzzerPlayer::advanceStepLocked()` to eliminate step-logic duplication between `advanceStep()` and `update()`.
 * **Sensor & Filter (`components/sensor`):** Extracted hardware-agnostic type legends (`max31856_types.hpp`, `filter_types.hpp`) with explicit defaults, parameter ranges, and `isValid()` validators.
 * **Sensor & Filter (`components/sensor`):** Unified C++ unit naming (`temperatureC`, `rawTemperatureC`, `coldJunctionC`, `*FaultTempC`, `cjOffsetC`, `tcOffsetC`), set `EMA_DEFAULT_ENABLED = false`, and added `FilterChain::applyConfig()`.
 * **Sensor (`components/sensor`):** Updated `README.md` with parameter reference, tuning decision matrix, and corrected ESP32-S3-WROOM-1 N16R8 PSRAM pin notes.
@@ -46,6 +52,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   * Renamed `HealthSnapshot::burstfireStackBytes` to `ssrModulatorStackBytes` and updated remaining `BurstFire` references in comments, logs, and documentation to `SsrModulator` / DZC.
 
 ### Added
+
+* **output:** Added hardware-agnostic [`output_types.hpp`](components/output/include/output/output_types.hpp) module legend (`OutputChannelId`, `OutputStateSnapshot`, `SsrModulatorConfig`, `BuzzerPattern`, `BuzzerStep`, and unit-suffixed limits).
+* **output:** Added lock- and log-free `OutputManager::emergencyShutdown()` for panic/shutdown hooks and atomic `OutputManager::getSnapshot()` for consistent telemetry.
+* **output:** Added pattern priority protection (`TIMEOUT_ALERT` > `REFLOW_DONE`/`PREHEAT_DONE` > `CLICK`) in `BuzzerPlayer`.
+* **output:** Expanded `test_output.cpp` to 25 unit tests covering edge cases, `emergencyShutdown()`, `getSnapshot()`, buzzer priority, and `0.1%` permille resolution.
+* **output:** Updated `components/output/README.md` with Parameter Reference, Configuration Decision Matrix, and complete API documentation.
 
 * **First-Boot Welcome Modal (`assets/js/11_tab_settings.js`, `assets/js/02_i18n.js`, `assets/lang/de.js`, `assets/css/07_modal.css`)**:
   * **Pre-Security Welcome Prompt:** Added localized first-boot welcome dialog (`showWelcomeModal()`) displayed before the default Wi-Fi password security notice (`checkWifiSecurity()`), including GitHub feedback/contribution links (`EM-OpenTech/bga-reflow-controller`) and `white-space: pre-line` line-break rendering in `.modal-body`.

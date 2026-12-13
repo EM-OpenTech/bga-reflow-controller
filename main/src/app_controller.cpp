@@ -388,7 +388,9 @@ bool AppController::begin() {
         return false;
     }
     _outputs.setSimulationMode(_settings.simulationMode);
-    _fsm.getBuzzer().begin();
+    if (!_fsm.getBuzzer().begin()) {
+        ESP_LOGW(TAG, "Failed to initialize BuzzerPlayer timer – acoustic alerts disabled");
+    }
     _fsm.getBuzzer().setEnabled(_settings.hardwareBuzzerEnabled);
 
     // Register hardware fail-safe callback: forces SSR pins LOW if an unhandled panic/reset occurs
@@ -418,7 +420,7 @@ bool AppController::begin() {
     _topPid.setTunings(_settings.topKp, _settings.topKi, _settings.topKd);
     _bottomPid.setTunings(_settings.bottomKp, _settings.bottomKi, _settings.bottomKd);
     _topModulator.begin(_settings.mainsFrequencyHz, 0U);
-    _bottomModulator.begin(_settings.mainsFrequencyHz, output::DZC_PHASE_STAGGER_HALF);
+    _bottomModulator.begin(_settings.mainsFrequencyHz, output::DZC_PHASE_STAGGER_HALF_PERMILLE);
 
     _safety.updateConfig(makeSafetyConfig(_settings));
     _safety.begin();

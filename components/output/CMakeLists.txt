@@ -4,7 +4,7 @@
 idf_component_register(
     SRCS "output_manager.cpp" "ssr_modulator.cpp" "buzzer_player.cpp"
     INCLUDE_DIRS "include"
-    REQUIRES config driver esp_driver_gpio esp_timer
+    REQUIRES config driver esp_driver_gpio esp_timer freertos
     PRIV_REQUIRES log
 )
 

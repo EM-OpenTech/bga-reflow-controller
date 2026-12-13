@@ -15,27 +15,17 @@
 #pragma once
 
 #include "esp_timer.h"
+#include "output/output_types.hpp"
 #include <array>
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
 
+#include "freertos/FreeRTOS.h"
+
 namespace output {
 
 class OutputManager;
-
-/**
- * @enum BuzzerPattern
- * @brief Rhythmic acoustic patterns for active piezo buzzer notification.
- */
-enum class BuzzerPattern : uint8_t {
-    NONE = 0,
-    PREHEAT_DONE,  ///< Rhythmic double-beep (100 ms ON, 80 ms OFF, 200 ms ON)
-    REFLOW_DONE,   ///< Celebratory tri-step (120 ms ON, 80 ms OFF, 120 ms ON, 80 ms OFF, 400 ms ON)
-    TIMEOUT_ALERT, ///< Urgent staccato alarm (100 ms ON, 80 ms OFF, 100 ms ON, 80 ms OFF, 100 ms ON, 80 ms OFF, 300 ms
-                   ///< ON)
-    CLICK          ///< Crisp short feedback pip (40 ms ON)
-};
 
 /**
  * @class BuzzerPlayer
@@ -58,7 +48,7 @@ public:
      * @brief Initialize internal esp_timer handle.
      * @return true on success, false on error.
      */
-    bool begin();
+    [[nodiscard]] bool begin();
 
     /**
      * @brief Play a predefined rhythmic acoustic notification pattern.
@@ -98,25 +88,22 @@ public:
     [[nodiscard]] bool isPlaying() const { return _patternActive.load(std::memory_order_relaxed); }
 
 private:
-    struct BuzzerStep {
-        uint16_t durationMs = 0;
-        bool on = false;
-    };
-
-    static constexpr size_t MAX_BUZZER_STEPS = 8;
-
     OutputManager& _outputs;
     std::atomic<bool> _enabled{true};
     std::atomic<bool> _patternActive{false};
 
     std::array<BuzzerStep, MAX_BUZZER_STEPS> _activePattern{};
+    BuzzerPattern _activePatternId = BuzzerPattern::NONE;
     size_t _patternStepCount = 0;
     size_t _currentStepIndex = 0;
     uint32_t _stepElapsedMs = 0;
 
     esp_timer_handle_t _timer = nullptr;
 
+    portMUX_TYPE _patternMux = portMUX_INITIALIZER_UNLOCKED;
+
     void initTimer();
+    bool advanceStepLocked(uint64_t& nextDurationUs);
     void advanceStep();
     static void timerCallback(void* arg);
 };

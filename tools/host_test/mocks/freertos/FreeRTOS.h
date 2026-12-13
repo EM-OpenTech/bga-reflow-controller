@@ -24,6 +24,46 @@ inline BaseType_t xPortInIsrContext() {
     return 0;
 }
 
+#ifdef __cplusplus
+// C++ mutex-backed spinlock mock for TSan/ASan host tests
+#include <mutex>
+
+struct portMUX_TYPE {
+    std::mutex mtx;
+};
+
+#define portMUX_INITIALIZER_UNLOCKED                                                                                   \
+    {                                                                                                                  \
+    }
+
+inline void portENTER_CRITICAL(portMUX_TYPE* mux) {
+    if (mux != nullptr) {
+        mux->mtx.lock();
+    }
+}
+
+inline void portEXIT_CRITICAL(portMUX_TYPE* mux) {
+    if (mux != nullptr) {
+        mux->mtx.unlock();
+    }
+}
+
+inline void portENTER_CRITICAL_ISR(portMUX_TYPE* mux) {
+    portENTER_CRITICAL(mux);
+}
+
+inline void portEXIT_CRITICAL_ISR(portMUX_TYPE* mux) {
+    portEXIT_CRITICAL(mux);
+}
+#else
+typedef int portMUX_TYPE;
+#define portMUX_INITIALIZER_UNLOCKED 0
+#define portENTER_CRITICAL(mux)      ((void)(mux))
+#define portEXIT_CRITICAL(mux)       ((void)(mux))
+#define portENTER_CRITICAL_ISR(mux)  ((void)(mux))
+#define portEXIT_CRITICAL_ISR(mux)   ((void)(mux))
+#endif
+
 #ifndef ESP_ERROR_CHECK
 #define ESP_ERROR_CHECK(x)                                                                                             \
     do {                                                                                                               \

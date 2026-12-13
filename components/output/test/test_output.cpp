@@ -386,7 +386,7 @@ static void test_ssr_modulator_phase_staggering() {
     output::SsrModulator top;
     output::SsrModulator bottom;
     top.begin(50U, 0U);
-    bottom.begin(50U, output::DZC_PHASE_STAGGER_HALF);
+    bottom.begin(50U, output::DZC_PHASE_STAGGER_HALF_PERMILLE);
 
     top.setPower(50.0f);
     bottom.setPower(50.0f);
@@ -412,6 +412,208 @@ static void test_ssr_modulator_immediate_zero_cutoff() {
     TEST_ASSERT_FALSE(mod.getState());
 }
 
+// 19. OutputSystemConfig Edge Cases (Out-of-range GPIO, NC, Conflicting Pulls)
+static void test_output_system_config_edge_cases() {
+    output::OutputSystemConfig cfg;
+
+    // GPIO_NUM_NC disables channel and is valid
+    output::OutputSystemConfig ncCfg = cfg;
+    ncCfg.lamp.pin = GPIO_NUM_NC;
+    TEST_ASSERT_TRUE(ncCfg.validate());
+
+    // Out-of-range negative GPIO (other than GPIO_NUM_NC) is rejected
+    output::OutputSystemConfig negCfg = cfg;
+    negCfg.fan.pin = static_cast<gpio_num_t>(-2);
+    TEST_ASSERT_FALSE(negCfg.validate());
+
+    // GPIO_NUM_MAX is rejected
+    output::OutputSystemConfig maxCfg = cfg;
+    maxCfg.fan.pin = GPIO_NUM_MAX;
+    TEST_ASSERT_FALSE(maxCfg.validate());
+
+    // Simultaneous pull-up and pull-down is rejected
+    output::OutputSystemConfig pullCfg = cfg;
+    pullCfg.fan.pullDown = GPIO_PULLDOWN_ENABLE;
+    pullCfg.fan.pullUp = GPIO_PULLUP_ENABLE;
+    TEST_ASSERT_FALSE(pullCfg.validate());
+}
+
+// 20. SsrModulator 60 Hz Distribution & Backward Timestamp Guard
+static void test_ssr_modulator_60hz_and_backward_time() {
+    output::SsrModulator mod;
+    mod.begin(output::MAINS_FREQ_60_HZ, 0U);
+    mod.setPower(50.0f);
+
+    uint64_t tUs = static_cast<uint64_t>(esp_timer_get_time());
+    int onCount = 0;
+    for (int i = 0; i < 10; ++i) {
+        tUs += output::DZC_SLOT_60HZ_US;
+        mod.updateAtUs(tUs);
+        onCount += mod.getState() ? 1 : 0;
+    }
+    TEST_ASSERT_EQUAL_INT(5, onCount);
+
+    // Backward timestamp must not underflow or crash
+    const bool stateBefore = mod.getState();
+    mod.updateAtUs(tUs - (10ULL * output::DZC_SLOT_60HZ_US));
+    TEST_ASSERT_EQUAL(stateBefore, mod.getState());
+}
+
+// 21. BuzzerPlayer REFLOW_DONE, TIMEOUT_ALERT, and NONE Patterns (Step-by-Step)
+static void test_output_buzzer_additional_patterns() {
+    output::OutputManager out;
+    output::BuzzerPlayer player(out);
+    TEST_ASSERT_TRUE(player.begin());
+
+    // NONE immediately stops/silences
+    player.play(output::BuzzerPattern::NONE);
+    TEST_ASSERT_FALSE(player.isPlaying());
+    TEST_ASSERT_FALSE(out.getBuzzerState());
+
+    // REFLOW_DONE: 120 ON, 80 OFF, 120 ON, 80 OFF, 400 ON (total 800 ms)
+    player.play(output::BuzzerPattern::REFLOW_DONE);
+    TEST_ASSERT_TRUE(player.isPlaying());
+    TEST_ASSERT_TRUE(out.getBuzzerState());
+    player.update(120U);
+    TEST_ASSERT_FALSE(out.getBuzzerState());
+    player.update(80U);
+    TEST_ASSERT_TRUE(out.getBuzzerState());
+    player.update(120U);
+    TEST_ASSERT_FALSE(out.getBuzzerState());
+    player.update(80U);
+    TEST_ASSERT_TRUE(out.getBuzzerState());
+    player.update(400U);
+    TEST_ASSERT_FALSE(player.isPlaying());
+    TEST_ASSERT_FALSE(out.getBuzzerState());
+
+    // TIMEOUT_ALERT: (100 ON, 80 OFF) x3, 300 ON (total 840 ms)
+    player.play(output::BuzzerPattern::TIMEOUT_ALERT);
+    TEST_ASSERT_TRUE(player.isPlaying());
+    TEST_ASSERT_TRUE(out.getBuzzerState());
+    for (int i = 0; i < 3; ++i) {
+        player.update(100U);
+        TEST_ASSERT_TRUE(player.isPlaying());
+        TEST_ASSERT_FALSE(out.getBuzzerState());
+        player.update(80U);
+        TEST_ASSERT_TRUE(player.isPlaying());
+        TEST_ASSERT_TRUE(out.getBuzzerState());
+    }
+    player.update(300U);
+    TEST_ASSERT_FALSE(player.isPlaying());
+    TEST_ASSERT_FALSE(out.getBuzzerState());
+}
+
+// 22. OutputManager Emergency Shutdown & Inhibit State Reset
+static void test_output_emergency_shutdown_and_inhibit_reset() {
+    output::OutputManager out;
+    out.setSsrTop(true);
+    out.setSsrBottom(true);
+    TEST_ASSERT_TRUE(out.getSsrTopState());
+    TEST_ASSERT_TRUE(out.getSsrBottomState());
+
+    out.emergencyShutdown();
+    TEST_ASSERT_TRUE(out.isInhibited());
+    TEST_ASSERT_FALSE(out.getSsrTopState());
+    TEST_ASSERT_FALSE(out.getSsrBottomState());
+
+    // Releasing inhibit must not resurrect stale pre-fault SSR ON states
+    out.setInhibit(false);
+    TEST_ASSERT_FALSE(out.isInhibited());
+    TEST_ASSERT_FALSE(out.getSsrTopState());
+    TEST_ASSERT_FALSE(out.getSsrBottomState());
+
+    // Same guarantee for standard setInhibit(true)
+    out.setSsrTop(true);
+    out.setInhibit(true);
+    out.setInhibit(false);
+    TEST_ASSERT_FALSE(out.getSsrTopState());
+}
+
+// 23. OutputManager Consistent Snapshot Test
+static void test_output_snapshot_consistency() {
+    output::OutputManager out;
+    out.setSsrTop(true);
+    out.setFan(true);
+    out.setLamp(true);
+
+    const output::OutputStateSnapshot live = out.getSnapshot();
+    TEST_ASSERT_TRUE(live.ssrTopOn);
+    TEST_ASSERT_FALSE(live.ssrBottomOn);
+    TEST_ASSERT_TRUE(live.fanOn);
+    TEST_ASSERT_TRUE(live.lampOn);
+    TEST_ASSERT_FALSE(live.buzzerOn);
+    TEST_ASSERT_FALSE(live.inhibited);
+    TEST_ASSERT_FALSE(live.simulationMode);
+
+    out.setSimulationMode(true);
+    const output::OutputStateSnapshot sim = out.getSnapshot();
+    TEST_ASSERT_FALSE(sim.ssrTopOn);
+    TEST_ASSERT_TRUE(sim.simulationMode);
+    TEST_ASSERT_TRUE(sim.fanOn);
+}
+
+// 24. BuzzerPlayer Priority Protection (Alarm > Notification > Click)
+static void test_output_buzzer_priority_protection() {
+    output::OutputManager out;
+    output::BuzzerPlayer player(out);
+
+    // TIMEOUT_ALERT must not be interrupted by CLICK
+    player.play(output::BuzzerPattern::TIMEOUT_ALERT);
+    TEST_ASSERT_TRUE(player.isPlaying());
+    player.play(output::BuzzerPattern::CLICK);
+    TEST_ASSERT_TRUE(player.isPlaying());
+    // At 40 ms CLICK would have ended, but TIMEOUT_ALERT (840 ms) is still playing
+    player.update(100U);
+    TEST_ASSERT_TRUE(player.isPlaying());
+    player.update(740U);
+    TEST_ASSERT_FALSE(player.isPlaying());
+
+    // TIMEOUT_ALERT CAN interrupt an active CLICK
+    player.play(output::BuzzerPattern::CLICK);
+    TEST_ASSERT_TRUE(player.isPlaying());
+    player.play(output::BuzzerPattern::TIMEOUT_ALERT);
+    TEST_ASSERT_TRUE(player.isPlaying());
+    player.update(40U);
+    TEST_ASSERT_TRUE(player.isPlaying());
+    player.stop();
+}
+
+// 25. SsrModulator 0.1% / 99.9% Permille Resolution & Multi-Slot Catch-Up
+static void test_ssr_modulator_permille_resolution() {
+    output::SsrModulator mod;
+    mod.begin(output::MAINS_FREQ_50_HZ, 0U);
+    mod.setPower(0.1f);
+    TEST_ASSERT_EQUAL_UINT16(1U, mod.getTargetPermille());
+
+    uint64_t tUs = static_cast<uint64_t>(esp_timer_get_time());
+    int onCountMin = 0;
+    for (int i = 0; i < 1000; ++i) {
+        tUs += output::DZC_SLOT_50HZ_US;
+        mod.updateAtUs(tUs);
+        onCountMin += mod.getState() ? 1 : 0;
+    }
+    TEST_ASSERT_EQUAL_INT(1, onCountMin);
+
+    mod.begin(output::MAINS_FREQ_50_HZ, 0U);
+    mod.setPower(99.9f);
+    TEST_ASSERT_EQUAL_UINT16(999U, mod.getTargetPermille());
+    tUs = static_cast<uint64_t>(esp_timer_get_time());
+    int onCountMax = 0;
+    for (int i = 0; i < 1000; ++i) {
+        tUs += output::DZC_SLOT_50HZ_US;
+        mod.updateAtUs(tUs);
+        onCountMax += mod.getState() ? 1 : 0;
+    }
+    TEST_ASSERT_EQUAL_INT(999, onCountMax);
+
+    // Multi-slot jump (4 slots at 50% -> 2 ON steps, accumulator stays bounded)
+    mod.begin(output::MAINS_FREQ_50_HZ, 0U);
+    mod.setPower(50.0f);
+    tUs = static_cast<uint64_t>(esp_timer_get_time());
+    mod.updateAtUs(tUs + (4ULL * output::DZC_SLOT_50HZ_US));
+    TEST_ASSERT_TRUE(mod.getState());
+}
+
 // ============================================================================
 // TEST RUNNER ENTRY POINT
 // ============================================================================
@@ -435,4 +637,11 @@ void run_output_tests() {
     RUN_TEST(test_output_buzzer_patterns);
     RUN_TEST(test_ssr_modulator_phase_staggering);
     RUN_TEST(test_ssr_modulator_immediate_zero_cutoff);
+    RUN_TEST(test_output_system_config_edge_cases);
+    RUN_TEST(test_ssr_modulator_60hz_and_backward_time);
+    RUN_TEST(test_output_buzzer_additional_patterns);
+    RUN_TEST(test_output_emergency_shutdown_and_inhibit_reset);
+    RUN_TEST(test_output_snapshot_consistency);
+    RUN_TEST(test_output_buzzer_priority_protection);
+    RUN_TEST(test_ssr_modulator_permille_resolution);
 }

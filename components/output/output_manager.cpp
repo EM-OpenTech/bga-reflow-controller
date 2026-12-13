@@ -34,6 +34,17 @@
 
 namespace {
 constexpr const char* TAG = "OUTPUT_MGR";
+constexpr gpio_num_t PSRAM_RESERVED_GPIO_MIN = GPIO_NUM_35;
+constexpr gpio_num_t PSRAM_RESERVED_GPIO_MAX = GPIO_NUM_42;
+
+class SsrCriticalGuard {
+public:
+    explicit SsrCriticalGuard(portMUX_TYPE& mux) : _mux(mux) { portENTER_CRITICAL(&_mux); }
+    ~SsrCriticalGuard() { portEXIT_CRITICAL(&_mux); }
+
+private:
+    portMUX_TYPE& _mux;
+};
 } // namespace
 
 namespace output {
@@ -43,21 +54,28 @@ namespace output {
 // ============================================================================
 
 bool OutputSystemConfig::validate() const {
-    const std::array<gpio_num_t, 5> pins = {ssrTop.pin, ssrBottom.pin, fan.pin, lamp.pin, buzzer.pin};
+    const std::array<OutputChannelConfig, OUTPUT_CHANNEL_COUNT> channels = {ssrTop, ssrBottom, fan, lamp, buzzer};
 
-    for (size_t i = 0; i < pins.size(); ++i) {
-        if (pins[i] == GPIO_NUM_NC) {
+    for (size_t i = 0; i < channels.size(); ++i) {
+        const gpio_num_t pin = channels[i].pin;
+        if (channels[i].pullDown == GPIO_PULLDOWN_ENABLE && channels[i].pullUp == GPIO_PULLUP_ENABLE) {
+            return false;
+        }
+        if (pin == GPIO_NUM_NC) {
             continue;
         }
+        // Reject out-of-range GPIO numbers to prevent undefined shift in initChannel()
+        if (pin < GPIO_NUM_0 || pin >= GPIO_NUM_MAX) {
+            return false;
+        }
         // Guard against ESP32-S3 Octal PSRAM range (GPIO 35-42)
-        if (pins[i] >= GPIO_NUM_35 && pins[i] <= GPIO_NUM_42) {
+        if (pin >= PSRAM_RESERVED_GPIO_MIN && pin <= PSRAM_RESERVED_GPIO_MAX) {
             return false;
         }
         // Check for pin collisions
-        const auto currentPin = pins[i];
-        if (std::any_of(pins.begin() + static_cast<ptrdiff_t>(i + 1), pins.end(), [currentPin](gpio_num_t otherPin) {
-                return otherPin != GPIO_NUM_NC && otherPin == currentPin;
-            })) {
+        if (std::any_of(
+                channels.begin() + static_cast<ptrdiff_t>(i + 1), channels.end(),
+                [pin](const OutputChannelConfig& other) { return other.pin != GPIO_NUM_NC && other.pin == pin; })) {
             return false;
         }
     }
@@ -130,7 +148,8 @@ void OutputManager::writeChannel(const OutputChannelConfig& chConfig, bool activ
 
 // NOLINTNEXTLINE(readability-make-member-function-const)
 void OutputManager::setSsrTop(bool on) {
-    _ssrTopState = on;
+    SsrCriticalGuard guard(_ssrMux);
+    _ssrTopState.store(on, std::memory_order_relaxed);
     const bool isSsrBlocked =
         (_inhibit.load(std::memory_order_relaxed) || _simulationMode.load(std::memory_order_relaxed));
     writeChannel(_sysConfig.ssrTop, isSsrBlocked ? false : on);
@@ -138,7 +157,8 @@ void OutputManager::setSsrTop(bool on) {
 
 // NOLINTNEXTLINE(readability-make-member-function-const)
 void OutputManager::setSsrBottom(bool on) {
-    _ssrBottomState = on;
+    SsrCriticalGuard guard(_ssrMux);
+    _ssrBottomState.store(on, std::memory_order_relaxed);
     const bool isSsrBlocked =
         (_inhibit.load(std::memory_order_relaxed) || _simulationMode.load(std::memory_order_relaxed));
     writeChannel(_sysConfig.ssrBottom, isSsrBlocked ? false : on);
@@ -146,19 +166,19 @@ void OutputManager::setSsrBottom(bool on) {
 
 // NOLINTNEXTLINE(readability-make-member-function-const)
 void OutputManager::setFan(bool on) {
-    _fanState = on;
+    _fanState.store(on, std::memory_order_relaxed);
     writeChannel(_sysConfig.fan, on);
 }
 
 // NOLINTNEXTLINE(readability-make-member-function-const)
 void OutputManager::setLamp(bool on) {
-    _lampState = on;
+    _lampState.store(on, std::memory_order_relaxed);
     writeChannel(_sysConfig.lamp, on);
 }
 
 // NOLINTNEXTLINE(readability-make-member-function-const)
 void OutputManager::setBuzzer(bool on) {
-    _buzzerState = on;
+    _buzzerState.store(on, std::memory_order_relaxed);
     writeChannel(_sysConfig.buzzer, on);
 }
 
@@ -168,15 +188,25 @@ void OutputManager::setBuzzer(bool on) {
 
 // NOLINTNEXTLINE(readability-make-member-function-const)
 void OutputManager::setInhibit(bool inhibit) {
-    bool prev = _inhibit.exchange(inhibit);
-    if (prev == inhibit) {
+    bool changed = false;
+    {
+        SsrCriticalGuard guard(_ssrMux);
+        const bool prev = _inhibit.exchange(inhibit, std::memory_order_relaxed);
+        changed = (prev != inhibit);
+        if (changed && inhibit) {
+            // Immediately clear latched SSR requests and drive SSR outputs to physical OFF state atomically
+            _ssrTopState.store(false, std::memory_order_relaxed);
+            _ssrBottomState.store(false, std::memory_order_relaxed);
+            writeChannel(_sysConfig.ssrTop, false);
+            writeChannel(_sysConfig.ssrBottom, false);
+        }
+    }
+
+    if (!changed) {
         return; // Only process on actual state change
     }
 
     if (inhibit) {
-        // Immediately override and drive SSR outputs to physical OFF state
-        writeChannel(_sysConfig.ssrTop, false);
-        writeChannel(_sysConfig.ssrBottom, false);
         ESP_LOGW(TAG, "SAFETY INHIBIT ACTIVATED! All SSR outputs forced OFF.");
         return;
     }
@@ -185,16 +215,49 @@ void OutputManager::setInhibit(bool inhibit) {
 }
 
 // NOLINTNEXTLINE(readability-make-member-function-const)
+void OutputManager::emergencyShutdown() noexcept {
+    _inhibit.store(true, std::memory_order_relaxed);
+    _ssrTopState.store(false, std::memory_order_relaxed);
+    _ssrBottomState.store(false, std::memory_order_relaxed);
+    writeChannel(_sysConfig.ssrTop, false);
+    writeChannel(_sysConfig.ssrBottom, false);
+}
+
+OutputStateSnapshot OutputManager::getSnapshot() const {
+    SsrCriticalGuard guard(_ssrMux);
+    const bool inhibited = _inhibit.load(std::memory_order_relaxed);
+    const bool sim = _simulationMode.load(std::memory_order_relaxed);
+    const bool blocked = (inhibited || sim);
+    return OutputStateSnapshot{
+        .ssrTopOn = blocked ? false : _ssrTopState.load(std::memory_order_relaxed),
+        .ssrBottomOn = blocked ? false : _ssrBottomState.load(std::memory_order_relaxed),
+        .fanOn = _fanState.load(std::memory_order_relaxed),
+        .lampOn = _lampState.load(std::memory_order_relaxed),
+        .buzzerOn = _buzzerState.load(std::memory_order_relaxed),
+        .inhibited = inhibited,
+        .simulationMode = sim,
+    };
+}
+
+// NOLINTNEXTLINE(readability-make-member-function-const)
 void OutputManager::setSimulationMode(bool sim) {
-    bool prev = _simulationMode.exchange(sim);
-    if (prev == sim) {
+    bool changed = false;
+    {
+        SsrCriticalGuard guard(_ssrMux);
+        const bool prev = _simulationMode.exchange(sim, std::memory_order_relaxed);
+        changed = (prev != sim);
+        if (changed && sim) {
+            // Immediately override and drive SSR outputs to physical OFF state atomically
+            writeChannel(_sysConfig.ssrTop, false);
+            writeChannel(_sysConfig.ssrBottom, false);
+        }
+    }
+
+    if (!changed) {
         return; // Only process on actual state change
     }
 
     if (sim) {
-        // Immediately override and drive SSR outputs to physical OFF state
-        writeChannel(_sysConfig.ssrTop, false);
-        writeChannel(_sysConfig.ssrBottom, false);
         ESP_LOGI(TAG, "SIMULATION MODE ACTIVE: Physical SSR outputs inhibited/forced OFF.");
         return;
     }

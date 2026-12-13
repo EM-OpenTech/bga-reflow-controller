@@ -494,3 +494,27 @@ Frontend code strictly adheres to a uniform 3-level comment hierarchy tailored t
 - **Mandatory Implementation Plan with Decision Rationale:**
   - For every non-trivial feature, redesign, or algorithmic replacement, write an implementation plan artifact before editing code.
   - The plan MUST document not only the technical steps and affected files, but also the **reasoning, hardware/physics trade-offs, and key conclusions from the chat discussion** that led to the chosen design (so future sessions and contributors understand *why* a decision was made, not just *what* was built).
+
+---
+
+## 11. Modular Architecture & Dependency Boundaries
+
+### Component Isolation & Data Contracts (`*_types.hpp`)
+- **Hardware-Agnostic Type Legends (`*_types.hpp`):**
+  - Every domain/driver component MUST expose its public enums, configuration/telemetry structs, `inline constexpr` defaults, valid min/max limits, and `[[nodiscard]] bool isValid() const` checks in a dedicated `*_types.hpp` header.
+  - `*_types.hpp` headers MUST NOT include hardware/RTOS/ESP-IDF driver headers (`driver/spi_master.h`, `driver/gpio.h`, `freertos/*`, `esp_timer.h`) or cross-component headers unless explicitly consuming another module's `*_types.hpp`.
+  - Non-driver consumers (UI, Web/REST, Storage, Control, Host Tests) MUST include `*_types.hpp` instead of hardware driver headers whenever they only need types, defaults, or validation limits.
+- **Single Source of Truth (SSOT) Across Modules:**
+  - Module-specific hardware or algorithm limits MUST live exclusively in the owning module's `*_types.hpp`.
+  - Central configuration structs (`config` / `MachineSettings`) MUST reference those constants (e.g., `sensor::DEFAULT_CJ_OFFSET_C`, `pid::DEFAULT_OUT_MAX_PERCENT`) rather than duplicating numeric literals.
+  - System-wide board/timing constants (pinout, task periods, global safety limits) live in one central system/board config header.
+
+### Abstraction & Channel Granularity (Zero-Overhead Embedded C++)
+- **Instance-per-Channel vs. Bundle Manager:**
+  - **Independent Channels** (e.g., sensors, filters, PID loops, SSR modulators): Implement as channel-agnostic classes (e.g., `MAX31856`, `FilterChain`, `PidBasicCore`, `SsrModulator`) instantiated per channel (`topSensor`, `botSensor`, `topPid`, `bottomPid`) without hardcoded channel names (`readTop()` / `readBottom()`).
+  - **Safety-Coupled Actuators** (multi-output interlocks): Bundle into a central coordinator (e.g., `OutputManager`) only when shared safety lockouts, simulation mode, or mutual-exclusion invariants require atomic control across multiple hardware outputs.
+- **No Unnecessary `virtual` Interfaces on Hot Paths:**
+  - On fixed-board real-time paths (Core 1: 5 Hz / 20 Hz / 100 Hz), prefer static/compile-time binding and instance-per-channel encapsulation over `virtual` dispatch.
+  - Introduce abstract `virtual` interfaces (`I*`) ONLY at true swappable hardware/backend boundaries where multiple runtime implementations are required.
+- **Pure Logic Separation:**
+  - Pure mathematical/algorithmic sub-modules (filters, PID math, profile interpolation) MUST remain 100% hardware- and RTOS-free so they compile and run natively in host unit tests.

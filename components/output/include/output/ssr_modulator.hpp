@@ -35,20 +35,11 @@
 #pragma once
 
 #include "esp_timer.h"
+#include "output/output_types.hpp"
 #include <atomic>
 #include <cstdint>
 
 namespace output {
-
-// ============================================================================
-// Global DZC Constants
-// ============================================================================
-
-inline constexpr uint8_t DEFAULT_MAINS_FREQ_HZ = 50U;
-inline constexpr uint64_t DZC_SLOT_50HZ_US = 40'000ULL;  ///< 40 ms = 2 full 50 Hz AC cycles
-inline constexpr uint64_t DZC_SLOT_60HZ_US = 50'000ULL;  ///< 50 ms = 3 full 60 Hz AC cycles
-inline constexpr uint16_t DZC_FULL_SCALE = 1000U;        ///< 100.0% in 0.1% (permille) steps
-inline constexpr uint16_t DZC_PHASE_STAGGER_HALF = 500U; ///< 50% phase offset for Top/Bottom staggering
 
 /**
  * @class SsrModulator
@@ -67,9 +58,9 @@ public:
 
     /**
      * @brief Set requested heating power percentage from PID controller (0.0% to 100.0%).
-     * @param percent Power percentage [0.0 - 100.0].
+     * @param powerPercent Power percentage [0.0 - 100.0].
      */
-    void setPower(float percent);
+    void setPower(float powerPercent);
 
     /**
      * @brief Configure mains frequency (50 Hz -> 40 ms slot, 60 Hz -> 50 ms slot).
@@ -98,7 +89,7 @@ public:
     [[nodiscard]] uint16_t getTargetPermille() const { return _targetPermille.load(std::memory_order_relaxed); }
     [[nodiscard]] uint8_t getMainsFrequencyHz() const { return _requestedMainsFreqHz.load(std::memory_order_relaxed); }
     [[nodiscard]] uint64_t getSlotDurationUs() const {
-        return (getMainsFrequencyHz() == 60U) ? DZC_SLOT_60HZ_US : DZC_SLOT_50HZ_US;
+        return (getMainsFrequencyHz() == MAINS_FREQ_60_HZ) ? DZC_SLOT_60HZ_US : DZC_SLOT_50HZ_US;
     }
     [[nodiscard]] bool getState() const { return _state.load(std::memory_order_acquire); }
 

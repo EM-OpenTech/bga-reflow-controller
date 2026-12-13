@@ -31,8 +31,11 @@
 
 #include "config/pin_config.hpp"
 #include "driver/gpio.h"
+#include "output/output_types.hpp"
 #include <atomic>
 #include <cstdint>
+
+#include "freertos/FreeRTOS.h"
 
 namespace output {
 
@@ -166,7 +169,13 @@ public:
      * @brief Query active Safety Inhibit status.
      * @return true if safety inhibit is currently active, false otherwise.
      */
-    [[nodiscard]] bool isInhibited() const { return _inhibit; }
+    [[nodiscard]] bool isInhibited() const { return _inhibit.load(std::memory_order_relaxed); }
+
+    /**
+     * @brief Lock-free, log-free emergency SSR shutdown for esp_register_shutdown_handler() / panic hooks.
+     * Latches safety inhibit and immediately drives Top and Bottom SSR GPIOs to physical OFF state.
+     */
+    void emergencyShutdown() noexcept;
 
     /**
      * @brief Set Simulation Mode flag.
@@ -180,7 +189,7 @@ public:
      * @brief Query active Simulation Mode status.
      * @return true if simulation mode is active, false otherwise.
      */
-    [[nodiscard]] bool isSimulationMode() const { return _simulationMode; }
+    [[nodiscard]] bool isSimulationMode() const { return _simulationMode.load(std::memory_order_relaxed); }
 
     // ========================================================================
     // STATE GETTERS
@@ -226,6 +235,12 @@ public:
      */
     [[nodiscard]] bool getBuzzerState() const { return _buzzerState.load(std::memory_order_relaxed); }
 
+    /**
+     * @brief Capture an atomic, consistent point-in-time snapshot of all output and lockout states.
+     * @return OutputStateSnapshot containing all channel and inhibit/simulation flags.
+     */
+    [[nodiscard]] OutputStateSnapshot getSnapshot() const;
+
 private:
     OutputSystemConfig _sysConfig;            ///< Hardware pin and polarity mapping
 
@@ -236,6 +251,8 @@ private:
     std::atomic<bool> _fanState{false};       ///< Physical output state of cooling fan
     std::atomic<bool> _lampState{false};      ///< Physical output state of inspection lamp
     std::atomic<bool> _buzzerState{false};    ///< Physical output state of notification buzzer
+
+    mutable portMUX_TYPE _ssrMux = portMUX_INITIALIZER_UNLOCKED; ///< Spinlock guarding SSR GPIO vs inhibit/sim
 
     /**
      * @brief Helper to configure a single GPIO pin via gpio_config.

@@ -77,11 +77,11 @@ inline constexpr float TC_OFFSET_DEFAULT_C = 0.0f;
 
 /// Configuration parameters for FilterChain (+TC Offset -> Median -> EMA)
 struct FilterConfig {
-    float tcOffsetC = TC_OFFSET_DEFAULT_C;          ///< Software calibration offset [-20.0 .. +20.0 °C]
-    bool medianEnabled = MEDIAN_DEFAULT_ENABLED;    ///< Enable spike-rejection median filter
+    float tcOffsetC = TC_OFFSET_DEFAULT_C;            ///< Software calibration offset [-20.0 .. +20.0 °C]
+    bool medianEnabled = MEDIAN_DEFAULT_ENABLED;      ///< Enable spike-rejection median filter
     uint8_t medianWindowSize = MEDIAN_DEFAULT_WINDOW; ///< Median window size (3 or 5 samples)
-    bool emaEnabled = EMA_DEFAULT_ENABLED;          ///< Enable exponential moving average smoothing
-    float emaAlpha = EMA_DEFAULT_ALPHA;             ///< EMA alpha factor [0.01 .. 1.0]
+    bool emaEnabled = EMA_DEFAULT_ENABLED;            ///< Enable exponential moving average smoothing
+    float emaAlpha = EMA_DEFAULT_ALPHA;               ///< EMA alpha factor [0.01 .. 1.0]
 
     /**
      * @brief Validate all filter configuration parameters against documented limits.

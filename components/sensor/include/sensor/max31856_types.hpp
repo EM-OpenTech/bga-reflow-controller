@@ -202,17 +202,17 @@ struct SensorReading {
 
 /// Comprehensive MAX31856 Configuration Structure
 struct MAX31856Config {
-    ThermocoupleType tcType = ThermocoupleType::TYPE_K; ///< Thermocouple chemistry type
-    NoiseFilter filter = NoiseFilter::FILTER_50HZ;      ///< Mains noise rejection filter (50Hz / 60Hz)
-    AveragingMode averaging = AveragingMode::SAMPLES_4; ///< Internal hardware averaging mode
-    ConversionMode mode = ConversionMode::CONTINUOUS;   ///< Continuous or one-shot conversion mode
+    ThermocoupleType tcType = ThermocoupleType::TYPE_K;        ///< Thermocouple chemistry type
+    NoiseFilter filter = NoiseFilter::FILTER_50HZ;             ///< Mains noise rejection filter (50Hz / 60Hz)
+    AveragingMode averaging = AveragingMode::SAMPLES_4;        ///< Internal hardware averaging mode
+    ConversionMode mode = ConversionMode::CONTINUOUS;          ///< Continuous or one-shot conversion mode
 
-    float tcHighFaultTempC = DEFAULT_TC_HIGH_FAULT_TEMP_C; ///< High TC fault threshold [-2048.0 .. 2047.9375 °C]
-    float tcLowFaultTempC = DEFAULT_TC_LOW_FAULT_TEMP_C;   ///< Low TC fault threshold [-2048.0 .. 2047.9375 °C]
-    float cjHighFaultTempC = DEFAULT_CJ_HIGH_FAULT_TEMP_C; ///< High CJ fault threshold [-128.0 .. 127.0 °C]
-    float cjLowFaultTempC = DEFAULT_CJ_LOW_FAULT_TEMP_C;   ///< Low CJ fault threshold [-128.0 .. 127.0 °C]
-    float cjOffsetC = DEFAULT_CJ_OFFSET_C;                 ///< CJ hardware offset [-8.0 .. +7.9375 °C]
-    float tcOffsetC = DEFAULT_TC_OFFSET_C;                 ///< TC software offset [-20.0 .. +20.0 °C]
+    float tcHighFaultTempC = DEFAULT_TC_HIGH_FAULT_TEMP_C;     ///< High TC fault threshold [-2048.0 .. 2047.9375 °C]
+    float tcLowFaultTempC = DEFAULT_TC_LOW_FAULT_TEMP_C;       ///< Low TC fault threshold [-2048.0 .. 2047.9375 °C]
+    float cjHighFaultTempC = DEFAULT_CJ_HIGH_FAULT_TEMP_C;     ///< High CJ fault threshold [-128.0 .. 127.0 °C]
+    float cjLowFaultTempC = DEFAULT_CJ_LOW_FAULT_TEMP_C;       ///< Low CJ fault threshold [-128.0 .. 127.0 °C]
+    float cjOffsetC = DEFAULT_CJ_OFFSET_C;                     ///< CJ hardware offset [-8.0 .. +7.9375 °C]
+    float tcOffsetC = DEFAULT_TC_OFFSET_C;                     ///< TC software offset [-20.0 .. +20.0 °C]
 
     bool medianFilterEnabled = filter::MEDIAN_DEFAULT_ENABLED; ///< Enable software median spike filter
     uint8_t medianWindowSize = filter::MEDIAN_DEFAULT_WINDOW;  ///< Median window size (3 or 5 samples)
